@@ -1,6 +1,7 @@
-const DEFAULTS={savings:0,anchor:"2025-01-03"};
+const DEFAULTS={anchor:"2025-01-03"};
 // Generic example data for visitors who want to try the site. No one's real budget is in this file.
-const SAMPLE={settings:{savings:150,anchor:"2025-01-03"},
+const SAMPLE={settings:{anchor:"2025-01-03"},
+plan:[{id:"pl1",name:"Savings",amount:300,unit:"$",order:1},{id:"pl2",name:"Person 1 spending",amount:25,unit:"%",order:2},{id:"pl3",name:"Person 2 spending",amount:25,unit:"%",order:3}],
 income:[{id:"p1",name:"Person 1",freq:"Weekly",amount:650,anchor:"2025-01-03",order:1},{id:"p2",name:"Person 2",freq:"Bi-Weekly",amount:1200,anchor:"2025-01-10",order:2}],
 bills:[["Home","Rent","Monthly",1,1500],["Utilities","Electric","Monthly",8,120],["Utilities","Internet","Monthly",12,70],["Utilities","Phone","Monthly",15,90],["Debt","Credit Card","Monthly",20,150],["Utilities","Car Insurance","Monthly",24,140],["Entertainment","Streaming","Monthly",27,18],["Subscriptions","Gym","Monthly",5,40,1],["Subscriptions","Warehouse Club","Yearly",null,65]]
  .map((b,i)=>({id:"s"+(i+1),category:b[0],name:b[1],freq:b[2],day:b[3],amount:b[4],notes:"",paused:!!b[5]}))};
@@ -20,7 +21,7 @@ const PER_YEAR={Weekly:52,"Bi-Weekly":26,Monthly:12,Quarterly:4,Yearly:1};
 const monthly=(f,a)=>(+a||0)*(PER_YEAR[f]||0)/12;
 const num=v=>v===""||v==null||isNaN(+v)?null:+v;
 
-let S={bills:[],income:[],settings:{...DEFAULTS}};
+let S={bills:[],income:[],plan:[],settings:{...DEFAULTS}};
 let mode="loading",where="";
 const got={bills:false,income:false,settings:false};
 
@@ -55,22 +56,25 @@ function billsInWindow(start){
 function totals(){
   const inc=S.income.reduce((s,i)=>s+monthly(i.freq,i.amount),0);
   const act=S.bills.filter(b=>!b.paused),pz=S.bills.filter(b=>b.paused);
-  const exp=act.reduce((s,b)=>s+monthly(b.freq,b.amount),0);
-  const sav=+S.settings.savings||0,people=Math.max(1,S.income.length);
-  const fun=inc-exp-sav;
-  return{inc,exp,sav,fun,each:fun/people,people,paused:pz.reduce((s,b)=>s+monthly(b.freq,b.amount),0),pausedN:pz.length,missing:act.filter(b=>num(b.amount)==null)}}
+  const exp=act.reduce((s,b)=>s+monthly(b.freq,b.amount),0),extra=inc-exp;
+  const plan=(S.plan||[]).map(p=>({...p,value:p.unit==="%"?Math.max(0,extra)*(+p.amount||0)/100:(+p.amount||0)}));
+  const planned=plan.reduce((s,p)=>s+p.value,0);
+  return{inc,exp,extra,plan,planned,unplanned:extra-planned,paused:pz.reduce((s,b)=>s+monthly(b.freq,b.amount),0),pausedN:pz.length,missing:act.filter(b=>num(b.amount)==null)}}
 
+const PLAN_COLORS=["#ffe600","#fff3a0","#9a9a94","#d9d9d3","#c9a800","#6f6f69"];
 function renderSummary(){
   const t=totals();
-  $("#funEach").textContent=$$(t.each);
-  const parts=[["Bills",t.exp,"var(--ink)"],["Savings",t.sav,"#9a9a94"],...S.income.map((p,i)=>[`${p.name||"Person "+(i+1)}'s fun money`,Math.max(0,t.fun)/t.people,i%2?"#ffe600":"#fff3a0"])];
+  $("#funEach").textContent=$$(t.extra);
+  const parts=[["Bills",t.exp,"var(--ink)"],...t.plan.map((p,i)=>[p.name||"Untitled",p.value,PLAN_COLORS[i%PLAN_COLORS.length]])];
+  if(t.unplanned>0)parts.push(["Not planned yet",t.unplanned,"transparent"]);
   const whole=Math.max(t.inc,parts.reduce((s,p)=>s+p[1],0))||1;
-  $("#split").innerHTML=parts.map(p=>`<div style="width:${(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("");
+  $("#split").innerHTML=parts.filter(p=>p[1]>0).map(p=>`<div style="width:${(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("");
   $("#legend").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${esc(p[0])} <b class="num">${esc($$(p[1]))}</b></span>`).join("");
-  $("#stats").innerHTML=[["Monthly income",t.inc],["Monthly bills",t.exp],["Left after bills",t.inc-t.exp],["Fun money total",t.fun]].map(([l,v])=>`<div><b class="num">${esc($$(v))}</b><span>${l}</span></div>`).join("");
+  $("#stats").innerHTML=[["Monthly income",t.inc],["Monthly bills",t.exp],["Planned",t.planned],["Not planned yet",t.unplanned]].map(([l,v])=>`<div><b class="num${v<0?" neg":""}">${esc($$(v))}</b><span>${l}</span></div>`).join("");
   let a="";
   if(!S.bills.length&&!S.income.length&&mode!=="loading")a+=`<div class="alert" style="background:var(--bg);border:1.5px solid var(--ink)"><b>New here?</b> Add your take-home pay under Income at the bottom, then add your bills. ${mode==="local"?"Everything stays in this browser unless you sign in.":"Changes save to your account automatically."}</div>`;
-  if(t.fun<0)a+=`<div class="alert">Bills and savings are more than income by <b class="num">${esc($$(-t.fun))}</b> a month.</div>`;
+  if(t.extra<0)a+=`<div class="alert">Bills are more than income by <b class="num">${esc($$(-t.extra))}</b> a month.</div>`;
+  else if(t.unplanned<-0.005)a+=`<div class="alert">Your plan is <b class="num">${esc($$(-t.unplanned))}</b> more than your extra money.</div>`;
   if(t.missing.length)a+=`<div class="alert">${t.missing.length} active bill${t.missing.length>1?"s have":" has"} no amount: ${t.missing.map(b=>esc(b.name)).join(", ")}.</div>`;
   if(t.pausedN)a+=`<div class="alert" style="background:var(--bg);border:1px solid var(--line)">${t.pausedN} paused bill${t.pausedN>1?"s":""} not counted${t.paused?`: <b class="num">${esc($$(t.paused))}</b> a month`:""}.</div>`;
   $("#alerts").innerHTML=a}
@@ -118,7 +122,12 @@ function renderBills(){
     const w=!b.paused&&b.freq==="Monthly"&&b.day?chargeOnOrAfter(+b.day,T):null,win=w?payOnOrBefore(w):null;
     return `<tr class="${b.paused?"paused":""}${!b.paused&&num(b.amount)==null?" missing":""}"><td><b>${esc(b.name)}</b><span class="cat">${esc(b.category)}</span><span class="meta">${esc([b.freq,b.day?"day "+b.day:"",win?fmtD(win,{month:"short",day:"numeric"})+" check":""].filter(Boolean).join(" · "))}</span></td><td class="wide">${esc(b.freq)}</td><td class="r num wide">${b.day?esc(b.day):"—"}</td><td class="r num amt">${num(b.amount)==null?"—":esc($$(b.amount))}</td><td class="r num wide">${esc($$(monthly(b.freq,b.amount)))}</td><td class="num wide">${win?esc(fmtD(win,{month:"short",day:"numeric"}))+" check":"—"}</td><td class="keep"><button class="sw" role="switch" aria-checked="${!!b.paused}" aria-label="Pause ${esc(b.name)}" data-p="${esc(b.id)}"></button></td><td class="keep"><button class="lnk" data-e="${esc(b.id)}">Edit</button></td></tr>`}).join("")}</tbody></table>`}
 
-function renderIncome(){
+function renderIncome(force){
+  const el=$("#income"),key=S.income.map(i=>i.id+":"+i.freq).join("|");
+  if(!force&&key&&el.dataset.key===key){for(const i of S.income){const row=el.querySelector(`[data-i="${CSS.escape(i.id)}"]`);if(!row)continue;
+    const nx=paysOf(i,today(),addDays(today(),400))[0];row.querySelector(".incfoot .mute").textContent=`Paid ${scheduleText(i)}${nx?` · next ${fmtD(nx)}`:""}`;
+    syncInputs(row,{name:i.name,amount:i.amount??"",anchor:ymd(incAnchor(i)),dom:+i.payDom||incAnchor(i).getDate(),wday:String(incAnchor(i).getDay())})}return}
+  el.dataset.key=key;
   $("#income").innerHTML=S.income.map(i=>{const a=incAnchor(i);let when;
     if(i.freq==="Weekly")when=`<label>Paid every<select data-k="wday">${DOW.map((d,n)=>`<option value="${n}"${n===a.getDay()?" selected":""}>${d}</option>`).join("")}</select></label>`;
     else if(i.freq==="Monthly")when=`<label>Day of month<input data-k="dom" type="number" min="1" max="31" inputmode="numeric" value="${esc(+i.payDom||a.getDate())}"></label>`;
@@ -126,10 +135,26 @@ function renderIncome(){
     const nx=paysOf(i,today(),addDays(today(),400))[0];
     return `<div class="inc" data-i="${esc(i.id)}"><label class="nm">Name<input data-k="name" value="${esc(i.name)}"></label><label>How often<select data-k="freq">${Object.keys(PER_YEAR).map(f=>`<option${f===i.freq?" selected":""}>${f}</option>`).join("")}</select></label><label>Per paycheck ($)<input data-k="amount" type="number" step="0.01" inputmode="decimal" value="${esc(i.amount??"")}"></label>${when}
       <div class="incfoot"><span class="mute">Paid ${esc(scheduleText(i))}${nx?` · next ${esc(fmtD(nx))}`:""}</span><button class="lnk" data-x="${esc(i.id)}" aria-label="Remove ${esc(i.name)}">Remove</button></div></div>`}).join("")||`<p class="mute">No income added yet.</p>`;
-  if(document.activeElement!==$("#sav"))$("#sav").value=S.settings.savings??""}
+}
 
-function render(){renderSummary();renderPaycheck();renderBills();
-  if(!$("#income").contains(document.activeElement))renderIncome();
+function syncInputs(row,obj){for(const inp of row.querySelectorAll("[data-k]")){if(inp===document.activeElement)continue;
+  const k=inp.dataset.k;if(!(k in obj))continue;const v=obj[k]??"";if(inp.value!==String(v))inp.value=v}}
+function renderPlan(){
+  const t=totals(),el=$("#plan");
+  $("#planLeft").innerHTML=`<span class="mute">Extra money</span> <b class="num">${esc($$(t.extra))}</b> <span class="mute">· not planned yet</span> <b class="num${t.unplanned<-0.005?" neg":""}">${esc($$(t.unplanned))}</b>`;
+  const ids=t.plan.map(p=>p.id).join("|");
+  if(ids&&el.dataset.ids===ids){for(const p of t.plan){const row=el.querySelector(`[data-pl="${CSS.escape(p.id)}"]`);if(!row)continue;
+    row.querySelector(".pv b").textContent=$$(p.value);syncInputs(row,p)}return}
+  el.dataset.ids=ids;
+  const legacy=+S.settings.savings>0&&!(S.plan||[]).length;
+  el.innerHTML=t.plan.map((p,i)=>`<div class="pl" data-pl="${esc(p.id)}"><i style="background:${PLAN_COLORS[i%PLAN_COLORS.length]}"></i>
+    <label class="nm">What for<input data-k="name" value="${esc(p.name)}" placeholder="Savings, spending money, vacation…"></label>
+    <label>Amount<input data-k="amount" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(p.amount??"")}"></label>
+    <label>As<select data-k="unit"><option value="$"${p.unit!=="%"?" selected":""}>$ a month</option><option value="%"${p.unit==="%"?" selected":""}>% of extra</option></select></label>
+    <span class="pv"><b class="num">${esc($$(p.value))}</b><span class="mute">a month</span></span><button class="lnk" data-xp="${esc(p.id)}">Remove</button></div>`).join("")
+    ||`<div class="empty"><p>Nothing planned yet. Add lines like Savings, each person's spending money, or a trip fund.</p>${legacy?`<button class="btn solid" data-act="legacySav">Add my ${esc($$(+S.settings.savings))} savings</button>`:""}</div>`}
+function render(){renderSummary();renderPlan();renderPaycheck();renderBills();
+  renderIncome();
   $("#status").textContent=mode==="loading"?"Loading your bills…":where}
 
 /* ---------- storage ----------
@@ -137,7 +162,7 @@ function render(){renderSummary();renderPaycheck();renderBills();
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=5";
+import { firebaseConfig } from "./firebase-config.js?v=7";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -149,11 +174,11 @@ const localBills=()=>(readLocal()||{bills:[]}).bills;
 function saveLocal(){if(mode==="local")try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 const ref={col:c=>api.collection(fs,"budgets",active,c),doc:(c,id)=>api.doc(fs,"budgets",active,c,id),home:()=>api.doc(fs,"budgets",active)};
 async function put(col,obj){
-  const arr=col==="bills"?S.bills:S.income,i=arr.findIndex(x=>x.id===obj.id);
+  const arr=S[col]||(S[col]=[]),i=arr.findIndex(x=>x.id===obj.id);
   if(i<0)arr.push(obj);else arr[i]=obj;render();saveLocal();
   if(mode==="db")try{await api.setDoc(ref.doc(col,obj.id),clean(obj))}catch(e){fail(e)}}
 async function remove(col,id){
-  if(col==="bills")S.bills=S.bills.filter(x=>x.id!==id);else S.income=S.income.filter(x=>x.id!==id);render();saveLocal();
+  S[col]=(S[col]||[]).filter(x=>x.id!==id);render();saveLocal();
   if(mode==="db")try{await api.deleteDoc(ref.doc(col,id))}catch(e){fail(e)}}
 let setT=null;
 function putSettings(patch){Object.assign(S.settings,patch);render();saveLocal();
@@ -164,11 +189,13 @@ async function loadAll(data){
   if(!data||!Array.isArray(data.bills))throw new Error("That file isn't a budget backup.");
   for(const b of data.bills)await put("bills",{...b,id:String(b.id||uid())});
   if(!S.income.length&&Array.isArray(data.income))for(const i of data.income)await put("income",{...i,id:String(i.id||uid())});
-  if(data.settings){Object.assign(S.settings,DEFAULTS,data.settings);render();saveLocal();
+  if(!(S.plan||[]).length){const pl=Array.isArray(data.plan)?data.plan:(+(data.settings||{}).savings>0?[{id:"savings",name:"Savings",amount:+data.settings.savings,unit:"$",order:1}]:[]);
+    for(const p of pl)await put("plan",{...p,id:String(p.id||uid())})}
+  if(data.settings){const st={...data.settings};delete st.savings;Object.assign(S.settings,DEFAULTS,st);render();saveLocal();
     if(mode==="db")try{await api.setDoc(ref.home(),{settings:{...S.settings}},{merge:true})}catch(e){fail(e,"restoring settings")}}}
 function stop(...keys){for(const k of keys.length?keys:Object.keys(subs)){if(subs[k])subs[k]();delete subs[k]}}
 function useLocal(note){stop();me=null;active=null;meta=null;budgets=[];invites=[];mode="local";
-  S=readLocal()||{bills:[],income:[],settings:{...DEFAULTS}};
+  S=readLocal()||{bills:[],income:[],plan:[],settings:{...DEFAULTS}};if(!S.plan)S.plan=[];
   where=note||"Saved in this browser only. Sign in to sync across devices and share.";renderAccount();render()}
 
 /* which budget is open, and its label */
@@ -178,12 +205,13 @@ function label(){if(!meta)return"Loading your bills…";
   return active===me.uid?(o.length?`Your budget · shared with ${o.join(", ")}`:"Your budget · synced to your Google account")
     :`${meta.name||"Shared budget"} · shared with you by ${(meta.people&&meta.people[meta.owner]||{}).email||"its owner"}`}
 function openBudget(id){
-  stop("bills","income","home");active=id;meta=null;mode="loading";S={bills:[],income:[],settings:{...DEFAULTS}};render();
+  stop("bills","income","plan","home");active=id;meta=null;mode="loading";S={bills:[],income:[],plan:[],settings:{...DEFAULTS}};render();
   try{localStorage.setItem("household-budget-active-"+me.uid,id)}catch(e){}
-  const got={bills:false,income:false,home:false};
-  const ready=k=>{got[k]=true;if(got.bills&&got.income&&got.home){mode="db";where=label()}render();renderAccount();renderShare()};
+  const got={bills:false,income:false,plan:false,home:false};
+  const ready=k=>{got[k]=true;if(got.bills&&got.income&&got.plan&&got.home){mode="db";where=label()}render();renderAccount();renderShare()};
   const lost=e=>{if(/permission/i.test(String(e&&e.code))&&active!==me.uid)openBudget(me.uid);else fail(e,"loading the budget")};
   subs.bills=api.onSnapshot(ref.col("bills"),s=>{S.bills=s.docs.map(d=>({id:d.id,...d.data()}));ready("bills")},lost);
+  subs.plan=api.onSnapshot(ref.col("plan"),s=>{S.plan=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready("plan")},lost);
   subs.income=api.onSnapshot(ref.col("income"),s=>{S.income=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready("income")},lost);
   subs.home=api.onSnapshot(ref.home(),s=>{if(!s.exists()){if(active!==me.uid)return openBudget(me.uid)}
     meta=s.data()||{};S.settings={...DEFAULTS,...(meta.settings||{})};ready("home")},lost)}
@@ -265,6 +293,15 @@ $("#budgetPick").addEventListener("change",e=>openBudget(e.target.value));
   }catch(e){api=null;useLocal("Saved in this browser only. Sign-in is unavailable right now.")}
 })();
 
+/* ---------- plan ---------- */
+$("#addPlan").onclick=()=>{put("plan",{id:uid(),name:"",amount:null,unit:"$",order:(S.plan||[]).length+1});const r=$("#plan .pl:last-child input");if(r)r.focus()};
+$("#plan").addEventListener("change",e=>{const row=e.target.closest("[data-pl]"),k=e.target.dataset.k;if(!row||!k)return;
+  const p=(S.plan||[]).find(x=>x.id===row.dataset.pl);if(!p)return;
+  put("plan",{...p,[k]:k==="amount"?num(e.target.value):e.target.value})});
+$("#plan").addEventListener("click",e=>{const x=e.target.closest("[data-xp]"),l=e.target.closest("[data-act=legacySav]");
+  if(l){put("plan",{id:"savings",name:"Savings",amount:+S.settings.savings,unit:"$",order:1});putSettings({savings:0})}
+  if(!x)return;if(x.dataset.sure){remove("plan",x.dataset.xp)}else{x.dataset.sure=1;x.textContent="Tap again"}});
+
 /* ---------- light / dark ---------- */
 const mq=matchMedia("(prefers-color-scheme: dark)");
 const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==="dark":mq.matches};
@@ -276,7 +313,7 @@ mq.addEventListener("change",paintTheme);paintTheme();
 
 /* ---------- backup ---------- */
 function exportJSON(){
-  const data={app:"household-budget",version:1,exported:new Date().toISOString(),settings:S.settings,income:S.income,bills:S.bills};
+  const data={app:"household-budget",version:1,exported:new Date().toISOString(),settings:S.settings,income:S.income,plan:S.plan||[],bills:S.bills};
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));
   a.download=`budget-backup-${ymd(today())}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -323,9 +360,9 @@ $("#income").addEventListener("change",e=>{const row=e.target.closest("[data-i]"
   else if(k==="anchor"){if(!v)return;patch={anchor:v}}
   else if(k==="freq")patch={freq:v,anchor:i.anchor||S.settings.anchor||DEFAULTS.anchor};
   else patch={[k]:v};
-  put("income",{...i,...patch});renderIncome()});
+  put("income",{...i,...patch})});
 $("#income").addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(!x)return;
   if(x.dataset.sure){remove("income",x.dataset.x);renderIncome()}else{x.dataset.sure=1;x.textContent="Tap again"}});
 $("#addInc").onclick=()=>{const t=today();put("income",{id:uid(),name:"",freq:"Bi-Weekly",amount:null,anchor:ymd(addDays(t,-((t.getDay()-5+7)%7))),order:S.income.length+1});renderIncome();const r=$("#income .inc:last-child input");if(r)r.focus()};
-$("#sav").addEventListener("input",e=>putSettings({savings:num(e.target.value)??0}));
+
 render();

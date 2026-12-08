@@ -72,7 +72,7 @@ dialog form#shareForm{padding:0}
 <main>
 <section class="band wrap hero" aria-label="Monthly summary">
   <div>
-    <div class="mute">Fun money each, per month</div>
+    <div class="mute">Extra money each month, after bills</div>
     <div class="big num"><mark id="funEach">—</mark></div>
     <div class="split" id="split" role="img" aria-label="Where monthly income goes"></div>
     <div class="legend" id="legend"></div>
@@ -81,6 +81,24 @@ dialog form#shareForm{padding:0}
     <div class="stats" id="stats"></div>
     <div id="alerts"></div>
   </div>
+</section>
+
+<style>
+.planband{border-top:1px solid var(--line)}
+.planH{display:flex;justify-content:space-between;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
+#planLeft{font-size:15px;display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}#planLeft b{font-size:18px;font-weight:600}
+.pl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 12px;padding:6px 0 12px;border-bottom:1px solid var(--line)}
+.pl>i{flex:0 0 14px;width:14px;height:14px;margin-bottom:15px;border:1px solid var(--ink)}
+.pl>label{flex:1 1 130px;margin-top:10px}.pl>label.nm{flex:2 1 220px}
+.pv{flex:0 0 auto;min-width:110px;padding-bottom:10px;text-align:right}.pv b{display:block;font-size:18px}.pv span{font-size:13px}
+@media(max-width:600px){.pl{padding-left:22px;position:relative}.pl>i{position:absolute;left:0;top:44px}.pl>label.nm{flex-basis:100%}.pl>label{flex-basis:calc(50% - 6px)}.pv{text-align:left;padding:10px 0 0;flex:1 1 auto;display:flex;gap:6px;align-items:baseline}.pv b{display:inline}.pl .lnk{margin:0}}
+.pl .lnk{margin-bottom:2px}
+</style>
+<section class="band wrap planband" aria-label="Plan your extra money">
+  <div class="planH"><h2>Plan your extra money</h2><div id="planLeft"></div></div>
+  <p class="mute" style="margin:6px 0 4px">Decide where the money left after bills goes. Use a dollar amount or a percent of the extra.</p>
+  <div id="plan"></div>
+  <button class="btn" id="addPlan" style="margin-top:14px">Add a line</button>
 </section>
 
 <style>
@@ -165,10 +183,7 @@ label input{display:block;width:100%;margin-top:4px;font-weight:400}
 <section class="band settings" aria-label="Income and settings">
  <div class="wrap cols">
   <div><h2>Income</h2><div id="income"></div><button class="btn" id="addInc" style="margin-top:14px">Add income</button></div>
-  <div><h2>Settings</h2>
-   <label>Monthly savings<input id="sav" type="number" min="0" step="1" inputmode="decimal"></label>
-   <p class="mute" style="font-size:14px">Fun money each is what's left after bills and savings, split evenly between the people listed under income.</p>
-   <h2 style="font-size:24px;margin-top:28px">Backup</h2>
+  <div><h2>Backup</h2>
    <p class="mute" style="font-size:14px;margin:8px 0 12px">Save a copy of this budget as a file, or load one back in. Restoring adds the file's bills to this budget.</p>
    <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="export">Download backup</button><button class="btn" id="import">Restore from file</button></div>
    <input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -210,6 +225,6 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 </form></dialog>
 
 
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

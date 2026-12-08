@@ -1,10 +1,11 @@
 # Household Budget
 
-A simple, free budget planner for one person or a whole household. Add your income and bills, and it shows what you spend each month, which bills each paycheck has to cover, and how much fun money is left. Sign in with Google to sync across devices and share a budget with someone else.
+A simple, free budget planner for one person or a whole household. Add your income and bills, and it shows what you spend each month, which bills each paycheck has to cover, and how much extra money is left. Then you can plan where that extra goes. Sign in with Google to sync across devices and share a budget with someone else.
 
 ## Features
 
-- **Monthly summary:** income, bills, savings and fun money per person, with a bar showing where the month's money goes
+- **Monthly summary:** income, bills and extra money, with a bar showing where the month's money goes
+- **Plan your extra money:** split what's left after bills however you like, by dollar amount or percent
 - **Bill calendar:** a month view of every bill and payday, with what each paycheck covers and what's left from it
 - **Separate pay schedules:** each person can be paid weekly, bi-weekly or monthly on their own days
 - **Any bill schedule:** weekly, bi-weekly, monthly, quarterly or yearly, all converted to a monthly cost
@@ -21,8 +22,8 @@ A simple, free budget planner for one person or a whole household. Add your inco
 You can use the site right away with no account. Your budget is saved in that browser.
 
 1. **Add your income** at the bottom of the page: one entry per person or paycheck, with take-home pay, how often it comes, and which day.
-2. **Set monthly savings,** if you put money aside before spending.
-3. **Add your bills** with **Add bill**.
+2. **Add your bills** with **Add bill**.
+3. **Plan your extra money,** if you like. Add lines for savings, spending money or anything else.
 
 Want to look around first? On an empty budget, click **Try example bills**.
 
@@ -61,16 +62,31 @@ If you're on more than one budget, a menu in the top-right corner switches betwe
 
 ## The summary
 
-**Fun money each** is the big number. It's what each person has to spend per month after bills and savings, split evenly between everyone listed under Income.
+**Extra money** is the big number: what's left each month after all your active bills.
 
 | Total | What it means |
 |---|---|
 | Monthly income | All income, converted to a monthly amount |
 | Monthly bills | Every active bill, converted to a monthly amount |
-| Left after bills | Income minus bills |
-| Fun money total | What's left after bills and savings, before it's split |
+| Planned | The total of the lines in your plan |
+| Not planned yet | Extra money that isn't assigned to anything |
 
-Notes appear under the totals when something needs a look: paused bills, active bills with no amount, or spending more than you earn.
+The bar shows the month's income split into bills, each plan line, and anything not planned yet.
+
+Notes appear under the totals when something needs a look: paused bills, active bills with no amount, bills that cost more than you earn, or a plan that adds up to more than your extra money.
+
+---
+
+## Plan your extra money
+
+Under the summary, decide where the extra goes. Use **Add a line** for each thing, such as Savings, each person's spending money, or a trip fund.
+
+- **What for:** any name
+- **Amount** and **As:** either a fixed **$ a month**, or a **% of extra** money. A percent line grows and shrinks as your income or bills change.
+- Each line shows what it works out to per month, and the header shows how much is **not planned yet**.
+- **Remove** (click twice) deletes a line.
+
+Plans are saved, shared and backed up with the rest of the budget.
 
 ---
 
@@ -119,7 +135,7 @@ Income is converted the same way.
 
 ---
 
-## Income and settings
+## Income
 
 Each income entry has its own schedule, so people paid on different schedules can share a budget.
 
@@ -131,8 +147,6 @@ Each income entry has its own schedule, so people paid on different schedules ca
 | Quarterly / Yearly | One payday. It repeats every 3 or 12 months. |
 
 Under each entry you'll see its schedule and next payday, such as "Paid every other Friday · next Fri, Dec 11". Enter **Per paycheck** as the take-home amount of a single paycheck. Use **Add income** for another person or job, and **Remove** (click twice) to delete one.
-
-**Monthly savings** is set aside before fun money is split. Fun money is split evenly between everyone listed under Income.
 
 ### Which paycheck pays a bill
 
