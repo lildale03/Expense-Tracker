@@ -12,7 +12,7 @@ A simple, free budget planner for one person or a whole household. Add your inco
 - **Pause bills:** keep a bill on the list without counting it
 - **Sharing:** invite someone by email, and you both see and edit the same budget live
 - **Backups:** download your budget as a file and restore it anytime
-- **Works on any screen:** phone, tablet, laptop or a large monitor
+- **Works on any screen:** phone, tablet, laptop or a large monitor. On wide screens the sections sit side by side as a dashboard.
 - **Themes:** light, dark or automatic, in eight colors
 
 ---
@@ -120,7 +120,7 @@ Bills appear on every date they're charged, including weekly, bi-weekly, quarter
 - **Search** finds bills by name, category or notes.
 - **Sort** with the Sort menu: by next charge (soonest first), name, amount, monthly cost (highest or lowest first), category or frequency. On a larger screen you can also click a column heading to sort by it, and click it again to flip the order.
 - **Group by category** splits the list into a section per category. Each section shows how many bills it has and their monthly total. Bills with no category go under "Uncategorized". Sorting still applies within each group.
-- The **Charges** column shows the charge day for monthly bills, and the next charge date for other bills. "No date" means a non-monthly bill doesn't have a charge date yet.
+- The **Charges** column shows when each bill is charged: "10th" for a monthly bill, "Mar 14" for a yearly one, all four dates for a quarterly one ("Jan 1, Apr 1, Jul 1, Oct 1"), and "Every Fri" or "Every other Sat" for weekly and bi-weekly bills. "No date" means a non-monthly bill doesn't have a charge date yet.
 - Your sort and grouping choices are remembered on that device.
 - **The filter menu** shows all bills, active ones or paused ones.
 - **Edit** changes a bill. To delete one, click **Delete** in the editor and then click it again to confirm.

@@ -136,8 +136,15 @@ const catOf=b=>(b.category||"").trim()||"Uncategorized";
 let view=(()=>{try{return{sort:"day",dir:1,group:false,...JSON.parse(localStorage.getItem("household-budget-view")||"{}")}}catch(e){return{sort:"day",dir:1,group:false}}})();
 if(!SORTS[view.sort])view.sort="day";
 function setView(p){Object.assign(view,p);try{localStorage.setItem("household-budget-view",JSON.stringify(view))}catch(e){}renderBills()}
-function whenText(b){if(b.freq==="Monthly")return b.day?`day ${b.day}`:"";
-  if(!isYMD(b.date))return"no date";const n=nextCharge(b);return n?`next ${fmtD(n,{month:"short",day:"numeric"})}`:""}
+const ordinal=n=>{const v=n%100;return n+(v>=11&&v<=13?"th":["th","st","nd","rd"][n%10]||"th")};
+const SHORT_DOW=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+/* how a bill's schedule reads in the list: "10th", "Mar 14", "Jan 1, Apr 1, Jul 1, Oct 1", "Every Fri" */
+function whenText(b){if(b.freq==="Monthly")return b.day?ordinal(+b.day):"";
+  if(!isYMD(b.date))return"no date";const a=parseYMD(b.date),md=d=>fmtD(d,{month:"short",day:"numeric"});
+  if(b.freq==="Yearly")return md(a);
+  if(b.freq==="Quarterly"){const y=today().getFullYear();return scheduleDates("Quarterly",a,null,new Date(y,0,1),new Date(y,11,31)).map(md).join(", ")}
+  if(b.freq==="Weekly")return`Every ${SHORT_DOW[a.getDay()]}`;
+  return`Every other ${SHORT_DOW[a.getDay()]}`}
 function billRow(b,T){
   return `<tr class="${b.paused?"paused":""}${!b.paused&&num(b.amount)==null?" missing":""}"><td><b>${esc(b.name)}</b>${view.group?"":`<span class="cat">${esc(b.category)}</span>`}<span class="meta">${esc([b.freq,whenText(b)].filter(Boolean).join(" · "))}</span></td><td class="wide">${esc(b.freq)}</td><td class="r num wide">${esc(whenText(b)||"—")}</td><td class="r num amt">${num(b.amount)==null?"—":esc($$(b.amount))}</td><td class="r num wide">${esc($$(monthly(b.freq,b.amount)))}</td><td class="keep"><button class="sw" role="switch" aria-checked="${!!b.paused}" aria-label="Pause ${esc(b.name)}" data-p="${esc(b.id)}"></button></td><td class="keep"><button class="lnk" data-e="${esc(b.id)}">Edit</button></td></tr>`}
 function renderBills(){
@@ -201,7 +208,7 @@ function render(){renderSummary();renderPlan();renderPaycheck();renderBills();
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=13";
+import { firebaseConfig } from "./firebase-config.js?v=15";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
