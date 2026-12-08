@@ -1,0 +1,25 @@
+rules_version = '2';
+
+// Only the Google accounts listed below can read or change the budget.
+// Replace the two example emails with yours and Alex's, all lowercase, then click Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function allowed() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'dakota@example.com',
+          'alex@example.com'
+        ];
+    }
+
+    match /households/{household} {
+      allow read, write: if allowed();
+
+      match /{subcollection}/{item} {
+        allow read, write: if allowed();
+      }
+    }
+  }
+}
