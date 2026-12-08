@@ -302,7 +302,7 @@ tr.missing td.amt{background:var(--warn)}
   <div class="tools">
     <input id="q" type="search" placeholder="Search bills" aria-label="Search bills">
     <select id="filt" aria-label="Show"><option value="all">All bills</option><option value="active">Active only</option><option value="paused">Paused only</option></select>
-    <select id="sortBy" aria-label="Sort bills"><option value="day:asc">Sort: Next charge</option><option value="name:asc">Sort: Name A–Z</option><option value="amount:desc">Sort: Amount, highest first</option><option value="amount:asc">Sort: Amount, lowest first</option><option value="monthly:desc">Sort: Per month, highest first</option><option value="monthly:asc">Sort: Per month, lowest first</option><option value="category:asc">Sort: Category</option><option value="freq:asc">Sort: Frequency</option><option value="day:desc" hidden>Sort: Next charge, latest first</option><option value="name:desc" hidden>Sort: Name Z–A</option><option value="category:desc" hidden>Sort: Category Z–A</option><option value="freq:desc" hidden>Sort: Frequency, least often first</option></select>
+    <select id="sortBy" aria-label="Sort bills"><option value="day:asc">Sort: Next charge</option><option value="cdate:asc">Sort: Charge date (1st–31st)</option><option value="name:asc">Sort: Name A–Z</option><option value="amount:desc">Sort: Amount, highest first</option><option value="amount:asc">Sort: Amount, lowest first</option><option value="monthly:desc">Sort: Per month, highest first</option><option value="monthly:asc">Sort: Per month, lowest first</option><option value="category:asc">Sort: Category</option><option value="freq:asc">Sort: Frequency</option><option value="cdate:desc" hidden>Sort: Charge date (31st–1st)</option><option value="day:desc" hidden>Sort: Next charge, latest first</option><option value="name:desc" hidden>Sort: Name Z–A</option><option value="category:desc" hidden>Sort: Category Z–A</option><option value="freq:desc" hidden>Sort: Frequency, least often first</option></select>
     <span class="grpT"><button class="sw" id="groupBtn" role="switch" aria-checked="false" aria-labelledby="grpL"></button><span id="grpL">Group by category</span></span>
     <button class="btn solid" id="addBill">Add bill</button>
   </div>
@@ -362,6 +362,6 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 </form></dialog>
 
 
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=21"></script>
 </body>
 </html>

@@ -129,7 +129,9 @@ function renderPaycheck(){
 
 /* sorting & grouping (remembered per device) */
 const chargeKey=b=>{const n=nextCharge(b);return n?diff(n,today()):9999};
-const SORTS={day:["Next charge",(a,b)=>chargeKey(a)-chargeKey(b)],name:["Name",(a,b)=>String(a.name||"").localeCompare(String(b.name||""))],
+/* charge date: where the bill falls in a month (1st–31st); undated bills go last */
+const domKey=b=>{if(b.freq==="Monthly")return +b.day||99;if(!isYMD(b.date))return 99;const n=nextCharge(b);return n?n.getDate():parseYMD(b.date).getDate()};
+const SORTS={day:["Next charge",(a,b)=>chargeKey(a)-chargeKey(b)],cdate:["Charge date",(a,b)=>domKey(a)-domKey(b)],name:["Name",(a,b)=>String(a.name||"").localeCompare(String(b.name||""))],
   amount:["Amount",(a,b)=>(+a.amount||0)-(+b.amount||0)],monthly:["Per month",(a,b)=>monthly(a.freq,a.amount)-monthly(b.freq,b.amount)],
   category:["Category",(a,b)=>catOf(a).localeCompare(catOf(b))],freq:["Frequency",(a,b)=>(PER_YEAR[b.freq]||0)-(PER_YEAR[a.freq]||0)]};
 const catOf=b=>(b.category||"").trim()||"Uncategorized";
@@ -152,13 +154,14 @@ function renderBills(){
   $("#sortBy").value=view.sort+":"+(view.dir>0?"asc":"desc");$("#groupBtn").setAttribute("aria-checked",view.group);
   const cmp=SORTS[view.sort][1],byName=SORTS.name[1];
   const list=S.bills.filter(b=>(f==="all"||(f==="paused")===!!b.paused)&&(!q||`${b.name} ${b.category} ${b.notes}`.toLowerCase().includes(q)))
-    .sort((a,b)=>view.dir*cmp(a,b)||byName(a,b));
+    .sort((a,b)=>{if(view.sort==="day"||view.sort==="cdate"){const ua=(view.sort==="day"?chargeKey(a)===9999:domKey(a)===99),ub=(view.sort==="day"?chargeKey(b)===9999:domKey(b)===99);if(ua!==ub)return ua?1:-1}
+      return view.dir*cmp(a,b)||byName(a,b)});
   $("#cats").innerHTML=[...new Set(S.bills.map(b=>b.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("");
   if(!S.bills.length){const hasLocal=mode==="db"&&localBills().length;
     $("#bills").innerHTML=`<div class="empty"><p>No bills yet. Add your first one, or:</p><p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${hasLocal?`<button class="btn solid" data-act="copyLocal">Copy the ${hasLocal} bills saved in this browser</button>`:""}<button class="btn" data-act="import">Restore from a backup file</button>${mode==="local"?`<button class="btn" data-act="sample">Try example bills</button>`:""}</p></div>`;return}
   if(!list.length){$("#bills").innerHTML=`<div class="empty">No bills match.</div>`;return}
   const th=(k,label,cls="")=>{const on=view.sort===k;return `<th class="${cls}" aria-sort="${on?(view.dir>0?"ascending":"descending"):"none"}"><button class="sortH" data-sort="${k}">${label}<span aria-hidden="true">${on?(view.dir>0?" ↑":" ↓"):""}</span></button></th>`};
-  const head=`<thead><tr>${th("name","Bill")}${th("freq","Frequency")}${th("day","Charges","r")}${th("amount","Amount","r")}${th("monthly","Per month","r")}<th>Paused</th><th></th></tr></thead>`;
+  const head=`<thead><tr>${th("name","Bill")}${th("freq","Frequency")}${th("cdate","Charge date","r")}${th("amount","Amount","r")}${th("monthly","Per month","r")}<th>Paused</th><th></th></tr></thead>`;
   let body;
   if(view.group){
     const groups=new Map();for(const b of list){const c=catOf(b);if(!groups.has(c))groups.set(c,[]);groups.get(c).push(b)}
@@ -528,7 +531,7 @@ function planSpent(){const links=S.settings.catPlan||{},out={},t=today(),mk=ymd(
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=20";
+import { firebaseConfig } from "./firebase-config.js?v=21";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};

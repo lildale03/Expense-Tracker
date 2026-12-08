@@ -151,9 +151,9 @@ Bills appear on every date they're charged, including weekly, bi-weekly, quarter
 | Autopay | Tick it for bills that pay themselves. On its charge date the bill counts as paid automatically. You can untick a date if a payment didn't go through. |
 
 - **Search** finds bills by name, category or notes.
-- **Sort** with the Sort menu: by next charge (soonest first), name, amount, monthly cost (highest or lowest first), category or frequency. On a larger screen you can also click a column heading to sort by it, and click it again to flip the order.
+- **Sort** with the Sort menu: by next charge (soonest first), by charge date (1st through 31st of the month), name, amount, monthly cost (highest or lowest first), category or frequency. On a larger screen you can also click a column heading to sort by it, and click it again to flip the order.
 - **Group by category** splits the list into a section per category. Each section shows how many bills it has and their monthly total. Bills with no category go under "Uncategorized". Sorting still applies within each group.
-- The **Charges** column shows when each bill is charged: "10th" for a monthly bill, "Mar 14" for a yearly one, all four dates for a quarterly one ("Jan 1, Apr 1, Jul 1, Oct 1"), and "Every Fri" or "Every other Sat" for weekly and bi-weekly bills. "No date" means a non-monthly bill doesn't have a charge date yet.
+- The **Charge date** column shows when each bill is charged: "10th" for a monthly bill, "Mar 14" for a yearly one, all four dates for a quarterly one ("Jan 1, Apr 1, Jul 1, Oct 1"), and "Every Fri" or "Every other Sat" for weekly and bi-weekly bills. "No date" means a non-monthly bill doesn't have a charge date yet.
 - Your sort and grouping choices are remembered on that device.
 - **The filter menu** shows all bills, active ones or paused ones.
 - **Edit** changes a bill. To delete one, click **Delete** in the editor and then click it again to confirm.
