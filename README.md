@@ -1,19 +1,19 @@
 # Household Budget
 
-A simple, free budget planner for one person or a whole household. Add your income and bills, and it shows what you spend each month, which bills each paycheck has to cover, and how much extra money is left. Then you can plan where that extra goes. Sign in with Google to sync across devices and share a budget with someone else.
+A simple, free budget planner for one person or a whole household. Add your income and bills, and it shows what you spend each month, when each bill is due, and how much extra money is left. Then you can plan where that extra goes. Sign in with Google to sync across devices and share a budget with someone else.
 
 ## Features
 
 - **Monthly summary:** income, bills and extra money, with a bar showing where the month's money goes
 - **Plan your extra money:** split what's left after bills however you like, by dollar amount or percent
-- **Bill calendar:** a month view of every bill and payday, with what each paycheck covers and what's left from it
+- **Bill calendar:** a month view of every bill and payday
 - **Separate pay schedules:** each person can be paid weekly, bi-weekly or monthly on their own days
 - **Any bill schedule:** weekly, bi-weekly, monthly, quarterly or yearly, all converted to a monthly cost
 - **Pause bills:** keep a bill on the list without counting it
 - **Sharing:** invite someone by email, and you both see and edit the same budget live
 - **Backups:** download your budget as a file and restore it anytime
 - **Works on any screen:** phone, tablet, laptop or a large monitor
-- **Light and dark mode:** follows your device's setting, or pick one with the button at the top
+- **Themes:** light, dark or automatic, in eight colors
 
 ---
 
@@ -92,11 +92,10 @@ Plans are saved, shared and backed up with the rest of the budget.
 
 ## Bill calendar
 
-The calendar shows the whole month. Each bill appears on the day it's charged, and each payday is marked in yellow with the name of who gets paid.
+The calendar shows the whole month. Each bill appears on the day it's charged, and each payday is tagged with the name of who gets paid.
 
 - Use **‹ Prev** and **Next ›** to change months, and **Today** to come back. Today's date is circled.
-- Under the calendar, **Paychecks this month** has a card for each payday. It shows who was paid and how much, plus the bills due before the next payday, their total, and what's **Left**. If that payday doesn't cover those bills, the card says **Short** in red.
-- Click a card or a yellow **Payday** tag to highlight the days that paycheck covers.
+- Under the month name you'll see each person's pay schedule, such as "Dakota every Friday · Alex every other Friday".
 - Click a bill on the calendar to edit it.
 
 On a phone, each day shows the total due that day, and a list underneath gives every payday and bill in date order.
@@ -117,6 +116,9 @@ Only monthly bills with a charge day appear on the calendar. Quarterly, yearly a
 | Notes | Optional |
 
 - **Search** finds bills by name, category or notes.
+- **Sort** with the Sort menu: by charge day, name, amount, monthly cost (highest or lowest first), category or frequency. On a larger screen you can also click a column heading to sort by it, and click it again to flip the order.
+- **Group by category** splits the list into a section per category. Each section shows how many bills it has and their monthly total. Bills with no category go under "Uncategorized". Sorting still applies within each group.
+- Your sort and grouping choices are remembered on that device.
 - **The filter menu** shows all bills, active ones or paused ones.
 - **Edit** changes a bill. To delete one, click **Delete** in the editor and then click it again to confirm.
 - **The Paused switch** keeps a bill on the list, grayed out, but leaves it out of every total. Flip it back to count it again.
@@ -164,9 +166,14 @@ Backups are also an easy way to move a budget between browsers or accounts.
 
 ---
 
-## Light and dark mode
+## Themes
 
-The site starts out matching your device's light or dark setting. Use the **Light** / **Dark** button in the top bar to switch. The site remembers your choice on that device.
+Click **Theme** in the top bar to change how the site looks:
+
+- **Mode:** **Auto** matches your device's light or dark setting. You can also pick **Light** or **Dark**.
+- **Color:** the highlight color used for the main number, payday tags, alerts and plan colors. Choose from Signal (yellow), Ocean, Forest, Berry, Sunset, Lavender, Mint or Mono.
+
+Your choice is saved on that device.
 
 ---
 

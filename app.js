@@ -61,7 +61,7 @@ function totals(){
   const planned=plan.reduce((s,p)=>s+p.value,0);
   return{inc,exp,extra,plan,planned,unplanned:extra-planned,paused:pz.reduce((s,b)=>s+monthly(b.freq,b.amount),0),pausedN:pz.length,missing:act.filter(b=>num(b.amount)==null)}}
 
-const PLAN_COLORS=["#ffe600","#fff3a0","#9a9a94","#d9d9d3","#c9a800","#6f6f69"];
+const PLAN_COLORS=["var(--p1)","var(--p2)","var(--p3)","var(--p4)","var(--p5)","var(--p6)"];
 function renderSummary(){
   const t=totals();
   $("#funEach").textContent=$$(t.extra);
@@ -79,7 +79,7 @@ function renderSummary(){
   if(t.pausedN)a+=`<div class="alert" style="background:var(--bg);border:1px solid var(--line)">${t.pausedN} paused bill${t.pausedN>1?"s":""} not counted${t.paused?`: <b class="num">${esc($$(t.paused))}</b> a month`:""}.</div>`;
   $("#alerts").innerHTML=a}
 
-let calM=null,selPay=null,lastAnchor=null;
+let calM=null;
 const sameDay=(a,b)=>+a===+b;
 function billsOn(d){return S.bills.filter(b=>!b.paused&&b.freq==="Monthly"&&b.day&&Math.min(+b.day,dim(d))===d.getDate())}
 const paydaysIn=m=>payEvents(m,new Date(m.getFullYear(),m.getMonth()+1,0));
@@ -87,16 +87,14 @@ const shortMoney=v=>v>=1000?"$"+(v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,""
 function renderPaycheck(){
   const t=today();
   if(!calM)calM=new Date(t.getFullYear(),t.getMonth(),1);
-  const sk=JSON.stringify(S.income.map(i=>[i.freq,i.anchor,i.payDom]))+S.settings.anchor;if(sk!==lastAnchor){lastAnchor=sk;selPay=null}
-  if(!selPay)selPay=nextPayday();
   $("#calTitle").textContent=calM.toLocaleDateString("en-US",{month:"long",year:"numeric"});
   const start=addDays(calM,-calM.getDay()),lastDay=new Date(calM.getFullYear(),calM.getMonth()+1,0),end=addDays(lastDay,6-lastDay.getDay());
-  const wEnd=nextPayAfter(selPay)||addDays(selPay,14),evs=new Map(payEvents(start,end).map(e=>[+e.date,e]));
+  const evs=new Map(payEvents(start,end).map(e=>[+e.date,e]));
   let h=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>`<div class="dow">${d}</div>`).join("");
   for(let d=start;d<=end;d=addDays(d,1)){
-    const ev=evs.get(+d),bills=billsOn(d),pay=!!ev,out=d.getMonth()!==calM.getMonth(),win=d>=selPay&&d<wEnd;
+    const ev=evs.get(+d),bills=billsOn(d),pay=!!ev,out=d.getMonth()!==calM.getMonth();
     const tot=bills.reduce((s,b)=>s+(+b.amount||0),0);
-    h+=`<div class="cell${out?" out":""}${win?" win":""}${pay?" pay":""}${sameDay(d,t)?" today":""}" aria-label="${esc(fmtD(d,{weekday:"long",month:"long",day:"numeric"}))}${pay?", payday for "+esc(who(ev)):""}${bills.length?`, ${bills.length} bill${bills.length>1?"s":""}`:""}"><span class="n">${d.getDate()}</span>${pay?`<button class="pd" data-pay="${ymd(d)}" title="Payday: ${esc(who(ev))}">Payday · ${esc(who(ev))}</button>`:""}${bills.map(b=>`<button class="chip" data-e="${esc(b.id)}">${esc(b.name)}<span class="num">${b.amount==null?"no amount":esc($$(b.amount))}</span></button>`).join("")}${tot?`<div class="tot num">${esc(shortMoney(tot))}</div>`:""}</div>`}
+    h+=`<div class="cell${out?" out":""}${pay?" pay":""}${sameDay(d,t)?" today":""}" aria-label="${esc(fmtD(d,{weekday:"long",month:"long",day:"numeric"}))}${pay?", payday for "+esc(who(ev)):""}${bills.length?`, ${bills.length} bill${bills.length>1?"s":""}`:""}"><span class="n">${d.getDate()}</span>${pay?`<span class="pd">Payday · ${esc(who(ev))}</span>`:""}${bills.map(b=>`<button class="chip" data-e="${esc(b.id)}">${esc(b.name)}<span class="num">${b.amount==null?"no amount":esc($$(b.amount))}</span></button>`).join("")}${tot?`<div class="tot num">${esc(shortMoney(tot))}</div>`:""}</div>`}
   $("#cal").innerHTML=h;
   // phone agenda: the month's paydays and bills, by date
   let ag="";
@@ -104,23 +102,39 @@ function renderPaycheck(){
     const ev=evs.get(+d);if(ev)ag+=`<div><span class="d">${esc(fmtD(d))}</span><b class="w">Payday · ${esc(who(ev))}</b><span class="a num">${esc($$(ev.total))}</span></div>`;
     for(const b of billsOn(d))ag+=`<div><span class="d">${esc(fmtD(d))}</span><span class="w">${esc(b.name)}</span><span class="a num">${b.amount==null?"—":esc($$(b.amount))}</span></div>`}
   $("#agenda").innerHTML=ag||`<div><span class="mute">No bills this month.</span></div>`;
-  const pays=paydaysIn(calM);
-  $("#checkAmt").textContent=S.income.map(i=>`${i.name||"Income"}: ${scheduleText(i)}`).join(" · ");
-  $("#checks").innerHTML=pays.map(ev=>{const P=ev.date,nx=nextPayAfter(P)||addDays(P,14),items=billsInWindow(P),due=items.reduce((s,x)=>s+(+x.b.amount||0),0),chk=ev.total;
-    return `<button class="chk2" data-pay="${ymd(P)}" aria-pressed="${sameDay(P,selPay)}"><b>${esc(fmtD(P))}</b><span class="mute" style="font-size:13px">${esc(who(ev))} paid ${esc($$(chk))} · covers through ${esc(fmtD(addDays(nx,-1),{month:"short",day:"numeric"}))}</span>
-      <span class="row"><span>Bills due (${items.length})</span><span class="num">${esc($$(due))}</span></span><span class="row"><span>${chk-due<0?"Short":"Left"}</span><b class="num${chk-due<0?" neg":""}" style="font-size:15px;display:inline">${esc($$(Math.abs(chk-due)))}</b></span></button>`}).join("")||`<p class="mute">No paydays this month.</p>`}
+  $("#checkAmt").textContent=S.income.length?"Paydays: "+S.income.map(i=>`${i.name||"Income"} ${scheduleText(i)}`).join(" · "):"";}
 
+/* sorting & grouping (remembered per device) */
+const SORTS={day:["Charge day",(a,b)=>(a.day||99)-(b.day||99)],name:["Name",(a,b)=>String(a.name||"").localeCompare(String(b.name||""))],
+  amount:["Amount",(a,b)=>(+a.amount||0)-(+b.amount||0)],monthly:["Per month",(a,b)=>monthly(a.freq,a.amount)-monthly(b.freq,b.amount)],
+  category:["Category",(a,b)=>catOf(a).localeCompare(catOf(b))],freq:["Frequency",(a,b)=>(PER_YEAR[b.freq]||0)-(PER_YEAR[a.freq]||0)]};
+const catOf=b=>(b.category||"").trim()||"Uncategorized";
+let view=(()=>{try{return{sort:"day",dir:1,group:false,...JSON.parse(localStorage.getItem("household-budget-view")||"{}")}}catch(e){return{sort:"day",dir:1,group:false}}})();
+if(!SORTS[view.sort])view.sort="day";
+function setView(p){Object.assign(view,p);try{localStorage.setItem("household-budget-view",JSON.stringify(view))}catch(e){}renderBills()}
+function billRow(b,T){
+  const w=!b.paused&&b.freq==="Monthly"&&b.day?chargeOnOrAfter(+b.day,T):null,win=w?payOnOrBefore(w):null;
+  return `<tr class="${b.paused?"paused":""}${!b.paused&&num(b.amount)==null?" missing":""}"><td><b>${esc(b.name)}</b>${view.group?"":`<span class="cat">${esc(b.category)}</span>`}<span class="meta">${esc([b.freq,b.day?"day "+b.day:"",win?fmtD(win,{month:"short",day:"numeric"})+" check":""].filter(Boolean).join(" · "))}</span></td><td class="wide">${esc(b.freq)}</td><td class="r num wide">${b.day?esc(b.day):"—"}</td><td class="r num amt">${num(b.amount)==null?"—":esc($$(b.amount))}</td><td class="r num wide">${esc($$(monthly(b.freq,b.amount)))}</td><td class="num wide">${win?esc(fmtD(win,{month:"short",day:"numeric"}))+" check":"—"}</td><td class="keep"><button class="sw" role="switch" aria-checked="${!!b.paused}" aria-label="Pause ${esc(b.name)}" data-p="${esc(b.id)}"></button></td><td class="keep"><button class="lnk" data-e="${esc(b.id)}">Edit</button></td></tr>`}
 function renderBills(){
   const q=$("#q").value.trim().toLowerCase(),f=$("#filt").value,T=today();
+  $("#sortBy").value=view.sort+":"+(view.dir>0?"asc":"desc");$("#groupBtn").setAttribute("aria-checked",view.group);
+  const cmp=SORTS[view.sort][1],byName=SORTS.name[1];
   const list=S.bills.filter(b=>(f==="all"||(f==="paused")===!!b.paused)&&(!q||`${b.name} ${b.category} ${b.notes}`.toLowerCase().includes(q)))
-    .sort((a,b)=>(a.day||99)-(b.day||99)||String(a.name).localeCompare(b.name));
+    .sort((a,b)=>view.dir*cmp(a,b)||byName(a,b));
   $("#cats").innerHTML=[...new Set(S.bills.map(b=>b.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("");
   if(!S.bills.length){const hasLocal=mode==="db"&&localBills().length;
     $("#bills").innerHTML=`<div class="empty"><p>No bills yet. Add your first one, or:</p><p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${hasLocal?`<button class="btn solid" data-act="copyLocal">Copy the ${hasLocal} bills saved in this browser</button>`:""}<button class="btn" data-act="import">Restore from a backup file</button>${mode==="local"?`<button class="btn" data-act="sample">Try example bills</button>`:""}</p></div>`;return}
   if(!list.length){$("#bills").innerHTML=`<div class="empty">No bills match.</div>`;return}
-  $("#bills").innerHTML=`<table class="bt"><thead><tr><th>Bill</th><th>Frequency</th><th class="r">Day</th><th class="r">Amount</th><th class="r">Per month</th><th>Paid from</th><th>Paused</th><th></th></tr></thead><tbody>${list.map(b=>{
-    const w=!b.paused&&b.freq==="Monthly"&&b.day?chargeOnOrAfter(+b.day,T):null,win=w?payOnOrBefore(w):null;
-    return `<tr class="${b.paused?"paused":""}${!b.paused&&num(b.amount)==null?" missing":""}"><td><b>${esc(b.name)}</b><span class="cat">${esc(b.category)}</span><span class="meta">${esc([b.freq,b.day?"day "+b.day:"",win?fmtD(win,{month:"short",day:"numeric"})+" check":""].filter(Boolean).join(" · "))}</span></td><td class="wide">${esc(b.freq)}</td><td class="r num wide">${b.day?esc(b.day):"—"}</td><td class="r num amt">${num(b.amount)==null?"—":esc($$(b.amount))}</td><td class="r num wide">${esc($$(monthly(b.freq,b.amount)))}</td><td class="num wide">${win?esc(fmtD(win,{month:"short",day:"numeric"}))+" check":"—"}</td><td class="keep"><button class="sw" role="switch" aria-checked="${!!b.paused}" aria-label="Pause ${esc(b.name)}" data-p="${esc(b.id)}"></button></td><td class="keep"><button class="lnk" data-e="${esc(b.id)}">Edit</button></td></tr>`}).join("")}</tbody></table>`}
+  const th=(k,label,cls="")=>{const on=view.sort===k;return `<th class="${cls}" aria-sort="${on?(view.dir>0?"ascending":"descending"):"none"}"><button class="sortH" data-sort="${k}">${label}<span aria-hidden="true">${on?(view.dir>0?" ↑":" ↓"):""}</span></button></th>`};
+  const head=`<thead><tr>${th("name","Bill")}${th("freq","Frequency")}${th("day","Day","r")}${th("amount","Amount","r")}${th("monthly","Per month","r")}<th>Paid from</th><th>Paused</th><th></th></tr></thead>`;
+  let body;
+  if(view.group){
+    const groups=new Map();for(const b of list){const c=catOf(b);if(!groups.has(c))groups.set(c,[]);groups.get(c).push(b)}
+    const names=[...groups.keys()].sort((a,b)=>(a==="Uncategorized")-(b==="Uncategorized")||a.localeCompare(b));
+    body=names.map(c=>{const g=groups.get(c),act=g.filter(b=>!b.paused),tot=act.reduce((s,b)=>s+monthly(b.freq,b.amount),0);
+      return `<tbody><tr class="grp"><td colspan="8"><span class="gname">${esc(c)}</span><span class="gmeta">${g.length} bill${g.length>1?"s":""}${g.length-act.length?` · ${g.length-act.length} paused`:""} · <b class="num">${esc($$(tot))}</b> a month</span></td></tr>${g.map(b=>billRow(b,T)).join("")}</tbody>`}).join("");
+  }else body=`<tbody>${list.map(b=>billRow(b,T)).join("")}</tbody>`;
+  $("#bills").innerHTML=`<table class="bt${view.group?" grouped":""}">${head}${body}</table>`}
 
 function renderIncome(force){
   const el=$("#income"),key=S.income.map(i=>i.id+":"+i.freq).join("|");
@@ -162,7 +176,7 @@ function render(){renderSummary();renderPlan();renderPaycheck();renderBills();
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=7";
+import { firebaseConfig } from "./firebase-config.js?v=9";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -302,13 +316,23 @@ $("#plan").addEventListener("click",e=>{const x=e.target.closest("[data-xp]"),l=
   if(l){put("plan",{id:"savings",name:"Savings",amount:+S.settings.savings,unit:"$",order:1});putSettings({savings:0})}
   if(!x)return;if(x.dataset.sure){remove("plan",x.dataset.xp)}else{x.dataset.sure=1;x.textContent="Tap again"}});
 
-/* ---------- light / dark ---------- */
-const mq=matchMedia("(prefers-color-scheme: dark)");
-const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==="dark":mq.matches};
-function paintTheme(){const d=isDark(),b=$("#themeBtn");b.classList.toggle("dark",!d);
-  $("#themeTxt").textContent=d?"Light":"Dark";b.setAttribute("aria-label",d?"Switch to light mode":"Switch to dark mode")}
-$("#themeBtn").onclick=()=>{const next=isDark()?"light":"dark";document.documentElement.dataset.theme=next;
-  try{localStorage.setItem("household-budget-theme",next)}catch(e){}paintTheme()};
+/* ---------- theme: mode (auto/light/dark) + accent color, remembered per device ---------- */
+const ACCENTS=[["signal","Signal","#ffe600"],["ocean","Ocean","#1f6fd1"],["forest","Forest","#1e8a55"],["berry","Berry","#c2185b"],
+  ["sunset","Sunset","#f47a3a"],["lavender","Lavender","#6d4aff"],["mint","Mint","#2fc49a"],["mono","Mono","#6b6b66"]];
+const root=document.documentElement,mq=matchMedia("(prefers-color-scheme: dark)");
+const getPref=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const setPref=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+function paintTheme(){
+  const mode=root.dataset.theme||"auto",acc=root.dataset.accent||"signal";
+  $("#modeSeg").innerHTML=[["auto","Auto"],["light","Light"],["dark","Dark"]].map(([k,l])=>`<button type="button" data-mode="${k}" aria-pressed="${k===mode}">${l}</button>`).join("");
+  $("#swatches").innerHTML=ACCENTS.map(([k,l,c])=>`<button type="button" class="swatch" data-acc="${k}" aria-pressed="${k===acc}"><i style="background:${c}"></i>${l}</button>`).join("");
+  $("#themeDot").style.background=(ACCENTS.find(a=>a[0]===acc)||ACCENTS[0])[2]}
+$("#themeBtn").onclick=()=>{paintTheme();$("#themeDlg").showModal()};
+$("#themeClose").onclick=()=>$("#themeDlg").close();
+$("#themeDlg").addEventListener("click",e=>{const m=e.target.closest("[data-mode]"),a=e.target.closest("[data-acc]");
+  if(m){const v=m.dataset.mode;if(v==="auto")delete root.dataset.theme;else root.dataset.theme=v;setPref("household-budget-theme",v==="auto"?null:v)}
+  if(a){const v=a.dataset.acc;if(v==="signal")delete root.dataset.accent;else root.dataset.accent=v;setPref("household-budget-accent",v==="signal"?null:v)}
+  if(m||a){paintTheme();render()}});
 mq.addEventListener("change",paintTheme);paintTheme();
 
 /* ---------- backup ---------- */
@@ -343,13 +367,15 @@ $("#bills").addEventListener("click",e=>{const p=e.target.closest("[data-p]"),ed
   if(p){const b=S.bills.find(x=>x.id===p.dataset.p);if(b)put("bills",{...b,paused:!b.paused})}
   if(ed){const b=S.bills.find(x=>x.id===ed.dataset.e);if(b)openBill(b)}});
 $("#q").addEventListener("input",renderBills);$("#filt").addEventListener("change",renderBills);
-function goMonth(m){calM=m;const t=today();const ps=paydaysIn(m);
-  selPay=m.getFullYear()===t.getFullYear()&&m.getMonth()===t.getMonth()?nextPayday():(ps[0]?ps[0].date:selPay);renderPaycheck()}
+$("#sortBy").addEventListener("change",e=>{const[k,d]=e.target.value.split(":");setView({sort:k,dir:d==="desc"?-1:1})});
+$("#groupBtn").onclick=()=>setView({group:!view.group});
+$("#bills").addEventListener("click",e=>{const h=e.target.closest("[data-sort]");if(!h)return;const k=h.dataset.sort;
+  setView(view.sort===k?{dir:-view.dir}:{sort:k,dir:k==="amount"||k==="monthly"?-1:1})});
+function goMonth(m){calM=m;renderPaycheck()}
 $("#calPrev").onclick=()=>goMonth(new Date(calM.getFullYear(),calM.getMonth()-1,1));
 $("#calNext").onclick=()=>goMonth(new Date(calM.getFullYear(),calM.getMonth()+1,1));
-$("#calToday").onclick=()=>{const t=today();selPay=null;goMonth(new Date(t.getFullYear(),t.getMonth(),1))};
-document.querySelector(".paycheck").addEventListener("click",e=>{const p=e.target.closest("[data-pay]"),c=e.target.closest(".chip[data-e]");
-  if(p){selPay=parseYMD(p.dataset.pay);renderPaycheck()}
+$("#calToday").onclick=()=>{const t=today();goMonth(new Date(t.getFullYear(),t.getMonth(),1))};
+document.querySelector(".paycheck").addEventListener("click",e=>{const c=e.target.closest(".chip[data-e]");
   if(c){const b=S.bills.find(x=>x.id===c.dataset.e);if(b)openBill(b)}});
 $("#income").addEventListener("change",e=>{const row=e.target.closest("[data-i]"),k=e.target.dataset.k;if(!row||!k)return;
   const i=S.income.find(x=>x.id===row.dataset.i);if(!i)return;

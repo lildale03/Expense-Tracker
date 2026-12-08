@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<script>try{const t=localStorage.getItem("household-budget-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{const r=document.documentElement,t=localStorage.getItem("household-budget-theme"),a=localStorage.getItem("household-budget-accent");if(t==="light"||t==="dark")r.dataset.theme=t;if(a)r.dataset.accent=a}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Household Budget</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -11,9 +11,12 @@
 /* VOICE: calm, exact household ledger; numbers first.
    IDEA: a paycheck stub laid over a two-week wall planner.
    PICTURE: the fun-money figure with a split bar of the month, then a 14-day strip of bills on their days.
-   COLOUR+TYPE: white, black, concrete planes, safety yellow only on the fun-money figure; Hanken Grotesk.
+   COLOUR+TYPE: white, black, concrete planes, one accent colour (safety yellow by default; the reader can pick another); Hanken Grotesk.
    LAYOUT: summary band, paycheck strip band, bills ledger, income & settings. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111,#f1f0ec);--mute:light-dark(#62615c,#a9a8a2);--plane:light-dark(#ecece8,#262624);--line:light-dark(#d8d8d4,#3a3a37);--yel:#ffe600;--warn:light-dark(#fff4c2,#3d3613)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111,#f1f0ec);--mute:light-dark(#62615c,#a9a8a2);--plane:light-dark(#ecece8,#262624);--line:light-dark(#d8d8d4,#3a3a37);--acc:#ffe600;--onacc:#111;--warn:color-mix(in srgb,var(--acc) 26%,var(--bg));--p1:var(--acc);--p2:color-mix(in srgb,var(--acc) 45%,var(--bg));--p3:color-mix(in srgb,var(--ink) 45%,var(--bg));--p4:color-mix(in srgb,var(--ink) 18%,var(--bg));--p5:color-mix(in srgb,var(--acc) 65%,var(--ink));--p6:color-mix(in srgb,var(--ink) 70%,var(--bg))}
+:root[data-accent=ocean]{--acc:#1f6fd1;--onacc:#fff}:root[data-accent=forest]{--acc:#1e8a55;--onacc:#fff}:root[data-accent=berry]{--acc:#c2185b;--onacc:#fff}
+:root[data-accent=sunset]{--acc:#f47a3a;--onacc:#111}:root[data-accent=lavender]{--acc:#6d4aff;--onacc:#fff}:root[data-accent=mint]{--acc:#2fc49a;--onacc:#111}
+:root[data-accent=mono]{--acc:var(--ink);--onacc:var(--bg);--p1:color-mix(in srgb,var(--ink) 60%,var(--bg));--p2:color-mix(in srgb,var(--ink) 35%,var(--bg));--p3:color-mix(in srgb,var(--ink) 18%,var(--bg));--p4:color-mix(in srgb,var(--ink) 48%,var(--bg));--p5:color-mix(in srgb,var(--ink) 25%,var(--bg));--p6:color-mix(in srgb,var(--ink) 75%,var(--bg))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
@@ -23,7 +26,7 @@ h1,h2{font-weight:500;line-height:1.05;text-wrap:balance;margin:0}h2{font-size:c
 .mute{color:var(--mute)}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 button,input,select{font:inherit;font-size:16px;color:inherit}
 .btn{min-height:44px;padding:0 18px;border:1.5px solid var(--ink);background:transparent;border-radius:2px;cursor:pointer;font-weight:600}
-.btn.solid{background:var(--ink);color:var(--bg)}.btn:focus-visible,input:focus-visible,select:focus-visible,.sw:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.btn.solid{background:var(--ink);color:var(--bg)}.btn:focus-visible,input:focus-visible,select:focus-visible,.sw:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--bg);border-radius:2px}
 .scroll{overflow-x:auto}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -40,7 +43,7 @@ input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);backgro
 .hero>div{flex:1 1 380px}.hero>div:first-child{container-type:inline-size;flex-grow:1.15}
 .big{margin-top:14px;font-size:clamp(44px,17cqi,112px);font-weight:300;line-height:1;letter-spacing:-.03em}
 .big mark{display:inline-block;max-width:100%}
-.big mark{background:var(--yel);color:#111;padding:0 .08em}
+.big mark{background:var(--acc);color:var(--onacc);padding:0 .08em}
 .split{display:flex;height:56px;margin-top:22px;border:1.5px solid var(--ink)}
 .split div{height:100%;transition:width .4s ease}
 .legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;font-size:14px}
@@ -58,15 +61,21 @@ input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);backgro
 .gbtn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;font-size:14px}
 #status{flex:1 1 260px;font-size:14px}
 #acct{flex-wrap:wrap}
-#themeBtn .moon{display:none}#themeBtn.dark .sun{display:none}#themeBtn.dark .moon{display:inline}#budgetPick{min-height:40px;font-size:14px}
-.invite{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:14px 16px;background:var(--yel);color:#111}
-.invite .btn{border-color:#111;color:#111}.invite .btn.solid{background:#111;color:#ffe600}
+#themeDot{display:inline-block;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--ink);background:var(--acc)}
+.mseg{display:flex;border:1.5px solid var(--ink);margin-top:6px}.mseg button{flex:1;min-height:44px;border:0;background:transparent;font:inherit;font-weight:600;color:inherit;cursor:pointer}
+.mseg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.swatch{flex:1 1 120px;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border:1.5px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-weight:600;cursor:pointer;border-radius:2px}
+.swatch i{width:20px;height:20px;border-radius:50%;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+.swatch[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--ink)}#budgetPick{min-height:40px;font-size:14px}
+.invite{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:14px 16px;background:var(--acc);color:var(--onacc)}
+.invite .btn{border-color:var(--onacc);color:var(--onacc)}.invite .btn.solid{background:var(--onacc);color:var(--acc)}
 #people{list-style:none;padding:0;margin:8px 0 0}#people li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #shareMsg pre{white-space:pre-wrap;background:var(--plane);padding:12px;font-family:inherit;font-size:14px;line-height:1.5;margin:8px 0}
 dialog form#shareForm{padding:0}
 </style>
 <header class="band top wrap"><div class="bar"><span id="status" class="mute">Loading your bills…</span>
- <span id="acct"><button class="btn gbtn" id="themeBtn" type="button" aria-label="Switch to dark mode"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><g class="sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span id="themeTxt">Dark</span></button><select id="budgetPick" aria-label="Which budget" hidden></select><button class="btn gbtn" id="shareBtn" hidden>Share</button><span id="who" class="mute"></span><button class="lnk" id="signOut" hidden>Sign out</button><button class="btn gbtn" id="signIn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button></span></div>
+ <span id="acct"><button class="btn gbtn" id="themeBtn" type="button" aria-haspopup="dialog"><span id="themeDot" aria-hidden="true"></span>Theme</button><select id="budgetPick" aria-label="Which budget" hidden></select><button class="btn gbtn" id="shareBtn" hidden>Share</button><span id="who" class="mute"></span><button class="lnk" id="signOut" hidden>Sign out</button><button class="btn gbtn" id="signIn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button></span></div>
 <h1>Household Budget</h1></header>
 <div class="wrap" id="invites" style="padding:0 max(5vw,16px)" aria-live="polite"></div>
 <main>
@@ -111,39 +120,37 @@ dialog form#shareForm{padding:0}
 .dow{padding:6px 8px;font-size:13px;font-weight:600;color:var(--mute);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
 .cell{min-height:112px;padding:6px 8px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg)}
 .cell.out{background:transparent;color:var(--mute)}.cell.out .chip{opacity:.6}
-.cell.win{background:light-dark(#fff8c4,#33301a)}.cell.out.win{background:light-dark(#fffbe0,#2a2817)}
 .cell .n{display:inline-grid;place-items:center;min-width:28px;height:28px;font-size:16px;font-weight:500;border-radius:14px}
 .cell.today .n{background:var(--ink);color:var(--bg)}
-.pd{display:inline-block;margin-left:6px;padding:2px 6px;font:700 12px/1.2 inherit;font-family:inherit;background:var(--yel);color:#111;vertical-align:middle;border:0;cursor:pointer}
+.pd{display:inline-block;margin-left:6px;padding:2px 6px;font-weight:700;font-size:12px;line-height:1.3;background:var(--acc);color:var(--onacc);vertical-align:middle;border:0;cursor:pointer}
 .chip{display:block;width:100%;margin-top:5px;padding:3px 6px;font-family:inherit;font-size:13px;line-height:1.25;text-align:left;color:inherit;background:var(--plane);border:0;border-left:3px solid var(--ink);cursor:pointer;overflow-wrap:break-word}
 .chip .num{display:block;font-weight:600}
 .cell .tot{display:none;font-size:11px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.checksT{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:28px 0 10px}
-.checksT h3{margin:0;font-size:20px;font-weight:500}
-.checks{display:flex;flex-wrap:wrap;gap:12px}
-.chk2{flex:1 1 220px;padding:14px 16px;text-align:left;font-family:inherit;font-size:16px;color:inherit;background:var(--bg);border:1.5px solid var(--line);cursor:pointer;border-radius:2px}
-.chk2[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 4px 0 var(--yel)}
-.chk2 b{display:block;font-size:18px;font-weight:600}.neg{color:light-dark(#c0261d,#ff7b72)}.chk2 .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-top:4px}
+.neg{color:light-dark(#c0261d,#ff7b72)}
 .agenda{display:none;margin-top:16px;border-top:1.5px solid var(--ink)}
 .agenda>div{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
 .agenda .d{flex:0 0 6.8em;color:var(--mute);white-space:nowrap}.agenda .w{flex:1 1 auto}.agenda .a{white-space:nowrap}
-@media(max-width:600px){.cell{min-height:58px;padding:4px}.cell .chip,.cell .pd{display:none}.cell .tot{display:block}.cell.pay .n{box-shadow:0 0 0 2px var(--yel)}.dow{padding:4px;font-size:12px}.agenda{display:block}}
+@media(max-width:600px){.cell{min-height:58px;padding:4px}.cell .chip,.cell .pd{display:none}.cell .tot{display:block}.cell.pay .n{box-shadow:0 0 0 2px var(--acc)}.dow{padding:4px;font-size:12px}.agenda{display:block}}
 </style>
 <section class="band paycheck" aria-label="Bill calendar">
  <div class="wrap">
-  <div class="ph"><div><div class="mute">Bill calendar</div><h2 id="calTitle">—</h2></div>
+  <div class="ph"><div><div class="mute">Bill calendar</div><h2 id="calTitle">—</h2><div class="mute" id="checkAmt" style="font-size:14px;margin-top:6px"></div></div>
    <div class="seg" role="group" aria-label="Change month"><button id="calPrev" aria-label="Previous month">‹ Prev</button><button id="calToday">Today</button><button id="calNext" aria-label="Next month">Next ›</button></div></div>
   <div class="cal" id="cal"></div>
   <div class="agenda" id="agenda"></div>
-  <div class="checksT"><h3>Paychecks this month</h3><span class="mute" id="checkAmt" style="font-size:14px"></span></div>
-  <div class="checks" id="checks"></div>
-  <p class="mute" style="font-size:14px;margin:14px 0 0">Pick a paycheck to highlight the two weeks it covers. Only monthly bills with a charge day appear on the calendar; quarterly, yearly and bi-weekly bills still count in the monthly totals.</p>
+  <p class="mute" style="font-size:14px;margin:14px 0 0">Click a bill to edit it. Only monthly bills with a charge day appear on the calendar; quarterly, yearly and bi-weekly bills still count in the monthly totals.</p>
  </div>
 </section>
 
 <style>
 .tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0}
-.tools input{flex:1 1 220px}
+.tools input{flex:1 1 220px}.tools select{flex:0 1 auto}
+.grpT{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:600;min-height:44px}
+.sortH{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:inherit;min-height:32px}
+th[aria-sort=ascending],th[aria-sort=descending]{color:var(--ink)}
+.grp td{padding:22px 8px 8px;border-bottom:1.5px solid var(--ink);background:transparent}
+.gname{font-size:19px;font-weight:600;margin-right:12px}.gmeta{font-size:14px;color:var(--mute)}.gmeta b{color:var(--ink)}
+.grouped tbody:first-of-type .grp td{padding-top:10px}
 table{width:100%;border-collapse:collapse}
 th{text-align:left;font-size:14px;font-weight:600;color:var(--mute);padding:8px;border-bottom:1.5px solid var(--ink)}
 td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
@@ -157,13 +164,15 @@ tr.missing td.amt{background:var(--warn)}
 .lnk{background:none;border:0;min-height:44px;padding:0 6px;cursor:pointer;text-decoration:underline;font-weight:600}
 .empty{padding:28px;text-align:center;background:var(--plane)}
 .meta{display:none;font-size:13px;color:var(--mute)}
-@media(max-width:820px){.bt thead,.bt .wide{display:none}.bt tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:0 8px;border-bottom:1px solid var(--line);padding:6px 0}.bt td{border:0;padding:4px 0}.meta{display:block}tr.paused .meta{text-decoration:line-through}}
+@media(max-width:820px){.bt tr.grp{display:block}.bt tr.grp td{display:block}.bt thead,.bt .wide{display:none}.bt tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:0 8px;border-bottom:1px solid var(--line);padding:6px 0}.bt td{border:0;padding:4px 0}.meta{display:block}tr.paused .meta{text-decoration:line-through}}
 </style>
 <section class="band wrap" aria-label="Bills">
   <h2>Bills</h2>
   <div class="tools">
     <input id="q" type="search" placeholder="Search bills" aria-label="Search bills">
     <select id="filt" aria-label="Show"><option value="all">All bills</option><option value="active">Active only</option><option value="paused">Paused only</option></select>
+    <select id="sortBy" aria-label="Sort bills"><option value="day:asc">Sort: Charge day</option><option value="name:asc">Sort: Name A–Z</option><option value="amount:desc">Sort: Amount, highest first</option><option value="amount:asc">Sort: Amount, lowest first</option><option value="monthly:desc">Sort: Per month, highest first</option><option value="monthly:asc">Sort: Per month, lowest first</option><option value="category:asc">Sort: Category</option><option value="freq:asc">Sort: Frequency</option><option value="day:desc" hidden>Sort: Charge day, latest first</option><option value="name:desc" hidden>Sort: Name Z–A</option><option value="category:desc" hidden>Sort: Category Z–A</option><option value="freq:desc" hidden>Sort: Frequency, least often first</option></select>
+    <span class="grpT"><button class="sw" id="groupBtn" role="switch" aria-checked="false" aria-labelledby="grpL"></button><span id="grpL">Group by category</span></span>
     <button class="btn solid" id="addBill">Add bill</button>
   </div>
   <div id="bills"></div>
@@ -199,6 +208,13 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 .chk{display:flex;align-items:center;gap:10px;font-weight:600;margin-top:16px}.chk input{width:22px;min-height:22px;height:22px}
 </style>
 </main>
+<dialog id="themeDlg"><div style="padding:24px">
+  <h2 style="font-size:26px">Theme</h2>
+  <label style="margin-bottom:0">Mode</label><div class="mseg" id="modeSeg" role="group" aria-label="Mode"></div>
+  <label style="margin-bottom:0">Color</label><div class="swatches" id="swatches" role="group" aria-label="Color"></div>
+  <p class="mute" style="font-size:14px">Saved on this device. Auto follows your device's light or dark setting.</p>
+  <div class="acts" style="justify-content:flex-end"><button type="button" class="btn solid" id="themeClose">Done</button></div>
+</div></dialog>
 <dialog id="shareDlg"><div style="padding:24px">
   <h2 style="font-size:26px">Share this budget</h2>
   <label>Budget name<input id="bName"></label>
@@ -225,6 +241,6 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 </form></dialog>
 
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
