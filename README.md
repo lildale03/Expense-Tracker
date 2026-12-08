@@ -71,7 +71,7 @@ If you're on more than one budget, a menu in the top-right corner switches betwe
 | Planned | The total of the lines in your plan |
 | Not planned yet | Extra money that isn't assigned to anything |
 
-The bar shows the month's income split into bills, each plan line, and anything not planned yet.
+The chart shows the month's income split into bills, each plan line, and anything not planned yet. Use the **Bar / Pie** switch above it to pick a bar or a pie chart. The pie shows each part's percentage, and your choice is remembered on that device.
 
 Notes appear under the totals when something needs a look: paused bills, active bills with no amount, bills that cost more than you earn, or a plan that adds up to more than your extra money.
 
@@ -81,6 +81,7 @@ Notes appear under the totals when something needs a look: paused bills, active 
 
 Under the summary, decide where the extra goes. Use **Add a line** for each thing, such as Savings, each person's spending money, or a trip fund.
 
+- **Color:** each line has its own color, used in the chart. New lines get a color no other line is using. Click the color box to pick from 16 presets. Colors with a dot are already in use, and picking one gives that other line a new unused color.
 - **What for:** any name
 - **Amount** and **As:** either a fixed **$ a month**, or a **% of extra** money. A percent line grows and shrinks as your income or bills change.
 - Each line shows what it works out to per month, and the header shows how much is **not planned yet**.
@@ -150,10 +151,6 @@ Each income entry has its own schedule, so people paid on different schedules ca
 
 Under each entry you'll see its schedule and next payday, such as "Paid every other Friday · next Fri, Dec 11". Enter **Per paycheck** as the take-home amount of a single paycheck. Use **Add income** for another person or job, and **Remove** (click twice) to delete one.
 
-### Which paycheck pays a bill
-
-A bill is paid from the most recent payday on or before its charge date. The **Paid from** column in the bills list shows which paycheck that is, for example "Dec 11 check".
-
 ---
 
 ## Backups
@@ -171,7 +168,7 @@ Backups are also an easy way to move a budget between browsers or accounts.
 Click **Theme** in the top bar to change how the site looks:
 
 - **Mode:** **Auto** matches your device's light or dark setting. You can also pick **Light** or **Dark**.
-- **Color:** the highlight color used for the main number, payday tags, alerts and plan colors. Choose from Signal (yellow), Ocean, Forest, Berry, Sunset, Lavender, Mint or Mono.
+- **Color:** the highlight color used for the main number, payday tags and alerts. Plan lines keep their own colors. Choose from Signal (yellow), Ocean, Forest, Berry, Sunset, Lavender, Mint or Mono.
 
 Your choice is saved on that device.
 

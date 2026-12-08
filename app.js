@@ -1,7 +1,7 @@
 const DEFAULTS={anchor:"2025-01-03"};
 // Generic example data for visitors who want to try the site. No one's real budget is in this file.
 const SAMPLE={settings:{anchor:"2025-01-03"},
-plan:[{id:"pl1",name:"Savings",amount:300,unit:"$",order:1},{id:"pl2",name:"Person 1 spending",amount:25,unit:"%",order:2},{id:"pl3",name:"Person 2 spending",amount:25,unit:"%",order:3}],
+plan:[{id:"pl1",name:"Savings",amount:300,unit:"$",color:"#30a46c",order:1},{id:"pl2",name:"Person 1 spending",amount:25,unit:"%",color:"#3e63dd",order:2},{id:"pl3",name:"Person 2 spending",amount:25,color:"#e93d82",unit:"%",order:3}],
 income:[{id:"p1",name:"Person 1",freq:"Weekly",amount:650,anchor:"2025-01-03",order:1},{id:"p2",name:"Person 2",freq:"Bi-Weekly",amount:1200,anchor:"2025-01-10",order:2}],
 bills:[["Home","Rent","Monthly",1,1500],["Utilities","Electric","Monthly",8,120],["Utilities","Internet","Monthly",12,70],["Utilities","Phone","Monthly",15,90],["Debt","Credit Card","Monthly",20,150],["Utilities","Car Insurance","Monthly",24,140],["Entertainment","Streaming","Monthly",27,18],["Subscriptions","Gym","Monthly",5,40,1],["Subscriptions","Warehouse Club","Yearly",null,65]]
  .map((b,i)=>({id:"s"+(i+1),category:b[0],name:b[1],freq:b[2],day:b[3],amount:b[4],notes:"",paused:!!b[5]}))};
@@ -57,19 +57,34 @@ function totals(){
   const inc=S.income.reduce((s,i)=>s+monthly(i.freq,i.amount),0);
   const act=S.bills.filter(b=>!b.paused),pz=S.bills.filter(b=>b.paused);
   const exp=act.reduce((s,b)=>s+monthly(b.freq,b.amount),0),extra=inc-exp;
-  const plan=(S.plan||[]).map(p=>({...p,value:p.unit==="%"?Math.max(0,extra)*(+p.amount||0)/100:(+p.amount||0)}));
+  const cm=planColorMap(),plan=(S.plan||[]).map(p=>({...p,color:cm[p.id],value:p.unit==="%"?Math.max(0,extra)*(+p.amount||0)/100:(+p.amount||0)}));
   const planned=plan.reduce((s,p)=>s+p.value,0);
   return{inc,exp,extra,plan,planned,unplanned:extra-planned,paused:pz.reduce((s,b)=>s+monthly(b.freq,b.amount),0),pausedN:pz.length,missing:act.filter(b=>num(b.amount)==null)}}
 
-const PLAN_COLORS=["var(--p1)","var(--p2)","var(--p3)","var(--p4)","var(--p5)","var(--p6)"];
+let chartMode=(()=>{try{return localStorage.getItem("household-budget-chart")==="pie"?"pie":"bar"}catch(e){return"bar"}})();
+const PALETTE=[["#e5484d","Red"],["#f76b15","Orange"],["#f4c430","Saffron"],["#ffe14d","Lemon"],["#7cb342","Lime"],["#30a46c","Green"],
+  ["#12a594","Teal"],["#05a2c2","Cyan"],["#0091ff","Sky"],["#3e63dd","Indigo"],["#6e56cf","Violet"],["#8e4ec6","Purple"],
+  ["#e93d82","Pink"],["#ad7f58","Brown"],["#8d8d86","Gray"],["#2f3b4c","Slate"]];
+const validColor=c=>typeof c==="string"&&/^#[0-9a-f]{6}$/i.test(c)?c.toLowerCase():null;
+/* each plan line's color: its saved color, or (if it has none yet) the first palette color nobody else uses */
+function planColorMap(){const m={},used=new Set((S.plan||[]).map(p=>validColor(p.color)).filter(Boolean));
+  (S.plan||[]).forEach((p,i)=>{let c=validColor(p.color);if(!c){c=(PALETTE.find(x=>!used.has(x[0]))||PALETTE[i%PALETTE.length])[0];used.add(c)}m[p.id]=c});return m}
+function randomUnused(extraUsed=[]){const used=new Set([...Object.values(planColorMap()),...extraUsed]);
+  const free=PALETTE.map(x=>x[0]).filter(c=>!used.has(c));const pool=free.length?free:PALETTE.map(x=>x[0]);return pool[Math.floor(Math.random()*pool.length)]}
 function renderSummary(){
   const t=totals();
   $("#funEach").textContent=$$(t.extra);
-  const parts=[["Bills",t.exp,"var(--ink)"],...t.plan.map((p,i)=>[p.name||"Untitled",p.value,PLAN_COLORS[i%PLAN_COLORS.length]])];
-  if(t.unplanned>0)parts.push(["Not planned yet",t.unplanned,"transparent"]);
+  const parts=[["Bills",t.exp,"var(--billc)"],...t.plan.map(p=>[p.name||"Untitled",p.value,p.color])];
+  if(t.unplanned>0)parts.push(["Not planned yet",t.unplanned,chartMode==="pie"?"color-mix(in srgb,var(--ink) 9%,var(--bg))":"transparent"]);
   const whole=Math.max(t.inc,parts.reduce((s,p)=>s+p[1],0))||1;
-  $("#split").innerHTML=parts.filter(p=>p[1]>0).map(p=>`<div style="width:${(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("");
-  $("#legend").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${esc(p[0])} <b class="num">${esc($$(p[1]))}</b></span>`).join("");
+  const shown=parts.filter(p=>p[1]>0),isPie=chartMode==="pie";
+  $("#chartwrap").classList.toggle("pie",isPie);$("#split").hidden=isPie;$("#pie").hidden=!isPie;
+  for(const b of document.querySelectorAll("#chartSeg [data-chart]"))b.setAttribute("aria-pressed",b.dataset.chart===chartMode);
+  if(isPie){const R=70,C=2*Math.PI*R,gap=shown.length>1?1.5:0;let off=0;
+    const segs=shown.map(p=>{const len=p[1]/whole*C,seg=`<circle r="${R}" cx="90" cy="90" fill="none" stroke="${p[2]}" stroke-width="30" stroke-dasharray="${Math.max(0,len-gap).toFixed(2)} ${(C-Math.max(0,len-gap)).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)"><title>${esc(p[0])}: ${esc($$(p[1]))}</title></circle>`;off+=len;return seg}).join("");
+    $("#pie").innerHTML=`<svg viewBox="0 0 180 180">${segs}<text x="90" y="84" text-anchor="middle" class="pieC1">Monthly income</text><text x="90" y="108" text-anchor="middle" class="pieC2 num">${esc("$"+Math.round(t.inc).toLocaleString("en-US"))}</text></svg>`}
+  else $("#split").innerHTML=shown.map(p=>`<div style="width:${(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("");
+  $("#legend").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${esc(p[0])} <span class="v"><b class="num">${esc($$(p[1]))}</b>${isPie&&whole?` <span class="mute">${Math.round(p[1]/whole*100)}%</span>`:""}</span></span>`).join("");
   $("#stats").innerHTML=[["Monthly income",t.inc],["Monthly bills",t.exp],["Planned",t.planned],["Not planned yet",t.unplanned]].map(([l,v])=>`<div><b class="num${v<0?" neg":""}">${esc($$(v))}</b><span>${l}</span></div>`).join("");
   let a="";
   if(!S.bills.length&&!S.income.length&&mode!=="loading")a+=`<div class="alert" style="background:var(--bg);border:1.5px solid var(--ink)"><b>New here?</b> Add your take-home pay under Income at the bottom, then add your bills. ${mode==="local"?"Everything stays in this browser unless you sign in.":"Changes save to your account automatically."}</div>`;
@@ -113,8 +128,7 @@ let view=(()=>{try{return{sort:"day",dir:1,group:false,...JSON.parse(localStorag
 if(!SORTS[view.sort])view.sort="day";
 function setView(p){Object.assign(view,p);try{localStorage.setItem("household-budget-view",JSON.stringify(view))}catch(e){}renderBills()}
 function billRow(b,T){
-  const w=!b.paused&&b.freq==="Monthly"&&b.day?chargeOnOrAfter(+b.day,T):null,win=w?payOnOrBefore(w):null;
-  return `<tr class="${b.paused?"paused":""}${!b.paused&&num(b.amount)==null?" missing":""}"><td><b>${esc(b.name)}</b>${view.group?"":`<span class="cat">${esc(b.category)}</span>`}<span class="meta">${esc([b.freq,b.day?"day "+b.day:"",win?fmtD(win,{month:"short",day:"numeric"})+" check":""].filter(Boolean).join(" · "))}</span></td><td class="wide">${esc(b.freq)}</td><td class="r num wide">${b.day?esc(b.day):"—"}</td><td class="r num amt">${num(b.amount)==null?"—":esc($$(b.amount))}</td><td class="r num wide">${esc($$(monthly(b.freq,b.amount)))}</td><td class="num wide">${win?esc(fmtD(win,{month:"short",day:"numeric"}))+" check":"—"}</td><td class="keep"><button class="sw" role="switch" aria-checked="${!!b.paused}" aria-label="Pause ${esc(b.name)}" data-p="${esc(b.id)}"></button></td><td class="keep"><button class="lnk" data-e="${esc(b.id)}">Edit</button></td></tr>`}
+  return `<tr class="${b.paused?"paused":""}${!b.paused&&num(b.amount)==null?" missing":""}"><td><b>${esc(b.name)}</b>${view.group?"":`<span class="cat">${esc(b.category)}</span>`}<span class="meta">${esc([b.freq,b.day?"day "+b.day:""].filter(Boolean).join(" · "))}</span></td><td class="wide">${esc(b.freq)}</td><td class="r num wide">${b.day?esc(b.day):"—"}</td><td class="r num amt">${num(b.amount)==null?"—":esc($$(b.amount))}</td><td class="r num wide">${esc($$(monthly(b.freq,b.amount)))}</td><td class="keep"><button class="sw" role="switch" aria-checked="${!!b.paused}" aria-label="Pause ${esc(b.name)}" data-p="${esc(b.id)}"></button></td><td class="keep"><button class="lnk" data-e="${esc(b.id)}">Edit</button></td></tr>`}
 function renderBills(){
   const q=$("#q").value.trim().toLowerCase(),f=$("#filt").value,T=today();
   $("#sortBy").value=view.sort+":"+(view.dir>0?"asc":"desc");$("#groupBtn").setAttribute("aria-checked",view.group);
@@ -126,13 +140,13 @@ function renderBills(){
     $("#bills").innerHTML=`<div class="empty"><p>No bills yet. Add your first one, or:</p><p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${hasLocal?`<button class="btn solid" data-act="copyLocal">Copy the ${hasLocal} bills saved in this browser</button>`:""}<button class="btn" data-act="import">Restore from a backup file</button>${mode==="local"?`<button class="btn" data-act="sample">Try example bills</button>`:""}</p></div>`;return}
   if(!list.length){$("#bills").innerHTML=`<div class="empty">No bills match.</div>`;return}
   const th=(k,label,cls="")=>{const on=view.sort===k;return `<th class="${cls}" aria-sort="${on?(view.dir>0?"ascending":"descending"):"none"}"><button class="sortH" data-sort="${k}">${label}<span aria-hidden="true">${on?(view.dir>0?" ↑":" ↓"):""}</span></button></th>`};
-  const head=`<thead><tr>${th("name","Bill")}${th("freq","Frequency")}${th("day","Day","r")}${th("amount","Amount","r")}${th("monthly","Per month","r")}<th>Paid from</th><th>Paused</th><th></th></tr></thead>`;
+  const head=`<thead><tr>${th("name","Bill")}${th("freq","Frequency")}${th("day","Day","r")}${th("amount","Amount","r")}${th("monthly","Per month","r")}<th>Paused</th><th></th></tr></thead>`;
   let body;
   if(view.group){
     const groups=new Map();for(const b of list){const c=catOf(b);if(!groups.has(c))groups.set(c,[]);groups.get(c).push(b)}
     const names=[...groups.keys()].sort((a,b)=>(a==="Uncategorized")-(b==="Uncategorized")||a.localeCompare(b));
     body=names.map(c=>{const g=groups.get(c),act=g.filter(b=>!b.paused),tot=act.reduce((s,b)=>s+monthly(b.freq,b.amount),0);
-      return `<tbody><tr class="grp"><td colspan="8"><span class="gname">${esc(c)}</span><span class="gmeta">${g.length} bill${g.length>1?"s":""}${g.length-act.length?` · ${g.length-act.length} paused`:""} · <b class="num">${esc($$(tot))}</b> a month</span></td></tr>${g.map(b=>billRow(b,T)).join("")}</tbody>`}).join("");
+      return `<tbody><tr class="grp"><td colspan="7"><span class="gname">${esc(c)}</span><span class="gmeta">${g.length} bill${g.length>1?"s":""}${g.length-act.length?` · ${g.length-act.length} paused`:""} · <b class="num">${esc($$(tot))}</b> a month</span></td></tr>${g.map(b=>billRow(b,T)).join("")}</tbody>`}).join("");
   }else body=`<tbody>${list.map(b=>billRow(b,T)).join("")}</tbody>`;
   $("#bills").innerHTML=`<table class="bt${view.group?" grouped":""}">${head}${body}</table>`}
 
@@ -158,10 +172,10 @@ function renderPlan(){
   $("#planLeft").innerHTML=`<span class="mute">Extra money</span> <b class="num">${esc($$(t.extra))}</b> <span class="mute">· not planned yet</span> <b class="num${t.unplanned<-0.005?" neg":""}">${esc($$(t.unplanned))}</b>`;
   const ids=t.plan.map(p=>p.id).join("|");
   if(ids&&el.dataset.ids===ids){for(const p of t.plan){const row=el.querySelector(`[data-pl="${CSS.escape(p.id)}"]`);if(!row)continue;
-    row.querySelector(".pv b").textContent=$$(p.value);syncInputs(row,p)}return}
+    row.querySelector(".pv b").textContent=$$(p.value);row.querySelector(".pcol").style.background=p.color;syncInputs(row,p)}return}
   el.dataset.ids=ids;
   const legacy=+S.settings.savings>0&&!(S.plan||[]).length;
-  el.innerHTML=t.plan.map((p,i)=>`<div class="pl" data-pl="${esc(p.id)}"><i style="background:${PLAN_COLORS[i%PLAN_COLORS.length]}"></i>
+  el.innerHTML=t.plan.map((p,i)=>`<div class="pl" data-pl="${esc(p.id)}"><button type="button" class="pcol" data-col="${esc(p.id)}" style="background:${p.color}" aria-label="Change color for ${esc(p.name||"this line")}" aria-haspopup="true"></button>
     <label class="nm">What for<input data-k="name" value="${esc(p.name)}" placeholder="Savings, spending money, vacation…"></label>
     <label>Amount<input data-k="amount" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(p.amount??"")}"></label>
     <label>As<select data-k="unit"><option value="$"${p.unit!=="%"?" selected":""}>$ a month</option><option value="%"${p.unit==="%"?" selected":""}>% of extra</option></select></label>
@@ -176,7 +190,7 @@ function render(){renderSummary();renderPlan();renderPaycheck();renderBills();
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=9";
+import { firebaseConfig } from "./firebase-config.js?v=12";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -203,7 +217,7 @@ async function loadAll(data){
   if(!data||!Array.isArray(data.bills))throw new Error("That file isn't a budget backup.");
   for(const b of data.bills)await put("bills",{...b,id:String(b.id||uid())});
   if(!S.income.length&&Array.isArray(data.income))for(const i of data.income)await put("income",{...i,id:String(i.id||uid())});
-  if(!(S.plan||[]).length){const pl=Array.isArray(data.plan)?data.plan:(+(data.settings||{}).savings>0?[{id:"savings",name:"Savings",amount:+data.settings.savings,unit:"$",order:1}]:[]);
+  if(!(S.plan||[]).length){const pl=Array.isArray(data.plan)?data.plan:(+(data.settings||{}).savings>0?[{id:"savings",name:"Savings",amount:+data.settings.savings,unit:"$",color:"#30a46c",order:1}]:[]);
     for(const p of pl)await put("plan",{...p,id:String(p.id||uid())})}
   if(data.settings){const st={...data.settings};delete st.savings;Object.assign(S.settings,DEFAULTS,st);render();saveLocal();
     if(mode==="db")try{await api.setDoc(ref.home(),{settings:{...S.settings}},{merge:true})}catch(e){fail(e,"restoring settings")}}}
@@ -308,13 +322,40 @@ $("#budgetPick").addEventListener("change",e=>openBudget(e.target.value));
 })();
 
 /* ---------- plan ---------- */
-$("#addPlan").onclick=()=>{put("plan",{id:uid(),name:"",amount:null,unit:"$",order:(S.plan||[]).length+1});const r=$("#plan .pl:last-child input");if(r)r.focus()};
+$("#addPlan").onclick=()=>{put("plan",{id:uid(),name:"",amount:null,unit:"$",color:randomUnused(),order:(S.plan||[]).length+1});const r=$("#plan .pl:last-child input");if(r)r.focus()};
 $("#plan").addEventListener("change",e=>{const row=e.target.closest("[data-pl]"),k=e.target.dataset.k;if(!row||!k)return;
   const p=(S.plan||[]).find(x=>x.id===row.dataset.pl);if(!p)return;
   put("plan",{...p,[k]:k==="amount"?num(e.target.value):e.target.value})});
 $("#plan").addEventListener("click",e=>{const x=e.target.closest("[data-xp]"),l=e.target.closest("[data-act=legacySav]");
-  if(l){put("plan",{id:"savings",name:"Savings",amount:+S.settings.savings,unit:"$",order:1});putSettings({savings:0})}
+  if(l){put("plan",{id:"savings",name:"Savings",amount:+S.settings.savings,unit:"$",color:randomUnused(),order:1});putSettings({savings:0})}
   if(!x)return;if(x.dataset.sure){remove("plan",x.dataset.xp)}else{x.dataset.sure=1;x.textContent="Tap again"}});
+
+$("#chartSeg").addEventListener("click",e=>{const b=e.target.closest("[data-chart]");if(!b)return;chartMode=b.dataset.chart;
+  try{localStorage.setItem("household-budget-chart",chartMode)}catch(err){}renderSummary()});
+
+/* ---------- plan color picker ---------- */
+let popFor=null;
+function closeColorPop(){$("#colorPop").hidden=true;const b=popFor&&document.querySelector(`[data-col="${CSS.escape(popFor)}"]`);popFor=null;if(b)b.focus()}
+function openColorPop(btn){const id=btn.dataset.col,cm=planColorMap(),mine=cm[id],pop=$("#colorPop");popFor=id;
+  const owner=c=>(S.plan||[]).find(p=>p.id!==id&&cm[p.id]===c);
+  pop.innerHTML=`<div class="cpT">Pick a color</div><div class="cpG">${PALETTE.map(([c,n])=>{const o=owner(c);
+    return `<button type="button" class="cpS${c===mine?" on":""}" data-pick="${c}" style="background:${c}" aria-label="${n}${c===mine?", current":o?`, used by ${esc(o.name||"another line")}`:""}" title="${n}${o?` · used by ${esc(o.name||"another line")}`:""}">${o?'<span class="cpU"></span>':""}</button>`}).join("")}</div>
+    <p class="cpN">A color with a dot is in use. Picking it gives that line a new color.</p>`;
+  pop.hidden=false;const r=btn.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+  let x=r.left+window.scrollX,y=r.bottom+window.scrollY+6;
+  x=Math.max(8+window.scrollX,Math.min(x,window.scrollX+document.documentElement.clientWidth-w-8));
+  if(r.bottom+h+6>window.innerHeight&&r.top>h+6)y=r.top+window.scrollY-h-6;
+  pop.style.left=x+"px";pop.style.top=y+"px";(pop.querySelector(".cpS.on")||pop.querySelector(".cpS")).focus()}
+function pickColor(id,c){const cm=planColorMap(),me=(S.plan||[]).find(p=>p.id===id);if(!me)return;
+  const other=(S.plan||[]).find(p=>p.id!==id&&cm[p.id]===c);
+  if(other){const used=new Set(Object.entries(cm).filter(([k])=>k!==other.id&&k!==id).map(([,v])=>v));used.add(c);
+    const free=PALETTE.map(x=>x[0]).filter(x=>!used.has(x));put("plan",{...other,color:free.length?free[Math.floor(Math.random()*free.length)]:cm[id]})}
+  put("plan",{...me,color:c})}
+$("#plan").addEventListener("click",e=>{const b=e.target.closest(".pcol");if(!b)return;e.stopPropagation();if(popFor===b.dataset.col)closeColorPop();else openColorPop(b)});
+$("#colorPop").addEventListener("click",e=>{const s=e.target.closest("[data-pick]");if(!s)return;const id=popFor;closeColorPop();pickColor(id,s.dataset.pick)});
+document.addEventListener("click",e=>{if(popFor&&!e.target.closest("#colorPop")&&!e.target.closest(".pcol"))closeColorPop()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&popFor)closeColorPop()});
+window.addEventListener("resize",()=>{if(popFor)closeColorPop()});
 
 /* ---------- theme: mode (auto/light/dark) + accent color, remembered per device ---------- */
 const ACCENTS=[["signal","Signal","#ffe600"],["ocean","Ocean","#1f6fd1"],["forest","Forest","#1e8a55"],["berry","Berry","#c2185b"],

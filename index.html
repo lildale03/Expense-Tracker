@@ -13,7 +13,7 @@
    PICTURE: the fun-money figure with a split bar of the month, then a 14-day strip of bills on their days.
    COLOUR+TYPE: white, black, concrete planes, one accent colour (safety yellow by default; the reader can pick another); Hanken Grotesk.
    LAYOUT: summary band, paycheck strip band, bills ledger, income & settings. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111,#f1f0ec);--mute:light-dark(#62615c,#a9a8a2);--plane:light-dark(#ecece8,#262624);--line:light-dark(#d8d8d4,#3a3a37);--acc:#ffe600;--onacc:#111;--warn:color-mix(in srgb,var(--acc) 26%,var(--bg));--p1:var(--acc);--p2:color-mix(in srgb,var(--acc) 45%,var(--bg));--p3:color-mix(in srgb,var(--ink) 45%,var(--bg));--p4:color-mix(in srgb,var(--ink) 18%,var(--bg));--p5:color-mix(in srgb,var(--acc) 65%,var(--ink));--p6:color-mix(in srgb,var(--ink) 70%,var(--bg))}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111,#f1f0ec);--mute:light-dark(#62615c,#a9a8a2);--plane:light-dark(#ecece8,#262624);--line:light-dark(#d8d8d4,#3a3a37);--acc:#ffe600;--onacc:#111;--billc:color-mix(in srgb,var(--ink) 22%,var(--bg));--warn:color-mix(in srgb,var(--acc) 26%,var(--bg));--p1:var(--acc);--p2:color-mix(in srgb,var(--acc) 45%,var(--bg));--p3:color-mix(in srgb,var(--ink) 45%,var(--bg));--p4:color-mix(in srgb,var(--ink) 18%,var(--bg));--p5:color-mix(in srgb,var(--acc) 65%,var(--ink));--p6:color-mix(in srgb,var(--ink) 70%,var(--bg))}
 :root[data-accent=ocean]{--acc:#1f6fd1;--onacc:#fff}:root[data-accent=forest]{--acc:#1e8a55;--onacc:#fff}:root[data-accent=berry]{--acc:#c2185b;--onacc:#fff}
 :root[data-accent=sunset]{--acc:#f47a3a;--onacc:#111}:root[data-accent=lavender]{--acc:#6d4aff;--onacc:#fff}:root[data-accent=mint]{--acc:#2fc49a;--onacc:#111}
 :root[data-accent=mono]{--acc:var(--ink);--onacc:var(--bg);--p1:color-mix(in srgb,var(--ink) 60%,var(--bg));--p2:color-mix(in srgb,var(--ink) 35%,var(--bg));--p3:color-mix(in srgb,var(--ink) 18%,var(--bg));--p4:color-mix(in srgb,var(--ink) 48%,var(--bg));--p5:color-mix(in srgb,var(--ink) 25%,var(--bg));--p6:color-mix(in srgb,var(--ink) 75%,var(--bg))}
@@ -44,10 +44,18 @@ input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);backgro
 .big{margin-top:14px;font-size:clamp(44px,17cqi,112px);font-weight:300;line-height:1;letter-spacing:-.03em}
 .big mark{display:inline-block;max-width:100%}
 .big mark{background:var(--acc);color:var(--onacc);padding:0 .08em}
-.split{display:flex;height:56px;margin-top:22px;border:1.5px solid var(--ink)}
-.split div{height:100%;transition:width .4s ease}
+.split{display:flex;gap:2px;height:44px;margin-top:22px;padding:3px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.split div{height:100%;border-radius:3px;transition:width .4s ease}
+.chartH{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px;font-size:14px}
+.mseg.sm{margin:0}.mseg.sm button{min-height:36px;padding:0 14px;font-size:14px}
+.chartwrap .split{margin-top:10px}
+.chartwrap.pie{display:flex;align-items:center;gap:16px 28px;flex-wrap:wrap;margin-top:12px}
+.donut{flex:0 0 auto;width:clamp(170px,40cqi,220px);aspect-ratio:1}.donut svg{display:block;width:100%;height:100%}
+.donut circle{transition:stroke-dasharray .4s ease,stroke-dashoffset .4s ease}
+.chartwrap.pie .legend{flex:1 1 200px;flex-direction:column;gap:8px;margin-top:0}.legend .v{white-space:nowrap}
+.pieC1{font-size:13px;fill:var(--mute)}.pieC2{font-size:22px;font-weight:600;fill:var(--ink)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;font-size:14px}
-.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1px solid var(--ink)}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border-radius:3px;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
 .stats{display:flex;flex-wrap:wrap;column-gap:16px;border-top:1.5px solid var(--ink)}
 .stats div{padding:14px 0;border-bottom:1px solid var(--line)}
 .stats>div{flex:1 1 calc(50% - 16px);min-width:150px}
@@ -83,8 +91,12 @@ dialog form#shareForm{padding:0}
   <div>
     <div class="mute">Extra money each month, after bills</div>
     <div class="big num"><mark id="funEach">—</mark></div>
-    <div class="split" id="split" role="img" aria-label="Where monthly income goes"></div>
-    <div class="legend" id="legend"></div>
+    <div class="chartH"><span class="mute">Where the month's income goes</span><div class="mseg sm" id="chartSeg" role="group" aria-label="Chart type"><button type="button" data-chart="bar" aria-pressed="true">Bar</button><button type="button" data-chart="pie" aria-pressed="false">Pie</button></div></div>
+    <div class="chartwrap" id="chartwrap">
+      <div class="split" id="split" role="img" aria-label="Where monthly income goes"></div>
+      <div class="donut" id="pie" role="img" aria-label="Where monthly income goes" hidden></div>
+      <div class="legend" id="legend"></div>
+    </div>
   </div>
   <div>
     <div class="stats" id="stats"></div>
@@ -97,10 +109,17 @@ dialog form#shareForm{padding:0}
 .planH{display:flex;justify-content:space-between;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
 #planLeft{font-size:15px;display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}#planLeft b{font-size:18px;font-weight:600}
 .pl{display:flex;flex-wrap:wrap;align-items:flex-end;gap:0 12px;padding:6px 0 12px;border-bottom:1px solid var(--line)}
-.pl>i{flex:0 0 14px;width:14px;height:14px;margin-bottom:15px;border:1px solid var(--ink)}
+.pcol{flex:0 0 36px;width:36px;height:36px;margin-bottom:4px;border-radius:8px;border:2px solid var(--bg);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 30%,transparent);cursor:pointer;padding:0}
+.pcol:hover{box-shadow:0 0 0 2px var(--ink)}.pcol:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#colorPop{position:absolute;z-index:50;width:min(300px,calc(100vw - 16px));padding:14px;background:var(--bg);color:var(--ink);border:1.5px solid var(--ink);border-radius:8px;box-shadow:0 12px 32px rgb(0 0 0/.25)}
+.cpT{font-weight:600;font-size:14px;margin-bottom:10px}.cpG{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.cpS{position:relative;aspect-ratio:1;min-height:44px;border-radius:8px;border:2px solid var(--bg);box-shadow:0 0 0 1px color-mix(in srgb,var(--ink) 25%,transparent);cursor:pointer;padding:0}
+.cpS.on{box-shadow:0 0 0 3px var(--ink)}.cpS:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.cpU{position:absolute;right:5px;top:5px;width:9px;height:9px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #111}
+.cpN{font-size:12px;color:var(--mute);margin:10px 0 0}
 .pl>label{flex:1 1 130px;margin-top:10px}.pl>label.nm{flex:2 1 220px}
 .pv{flex:0 0 auto;min-width:110px;padding-bottom:10px;text-align:right}.pv b{display:block;font-size:18px}.pv span{font-size:13px}
-@media(max-width:600px){.pl{padding-left:22px;position:relative}.pl>i{position:absolute;left:0;top:44px}.pl>label.nm{flex-basis:100%}.pl>label{flex-basis:calc(50% - 6px)}.pv{text-align:left;padding:10px 0 0;flex:1 1 auto;display:flex;gap:6px;align-items:baseline}.pv b{display:inline}.pl .lnk{margin:0}}
+@media(max-width:600px){.pl{padding-left:46px;position:relative}.pcol{position:absolute;left:0;top:36px}.pl>label.nm{flex-basis:100%}.pl>label{flex-basis:calc(50% - 6px)}.pv{text-align:left;padding:10px 0 0;flex:1 1 auto;display:flex;gap:6px;align-items:baseline}.pv b{display:inline}.pl .lnk{margin:0}}
 .pl .lnk{margin-bottom:2px}
 </style>
 <section class="band wrap planband" aria-label="Plan your extra money">
@@ -208,6 +227,7 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 .chk{display:flex;align-items:center;gap:10px;font-weight:600;margin-top:16px}.chk input{width:22px;min-height:22px;height:22px}
 </style>
 </main>
+<div id="colorPop" role="dialog" aria-label="Pick a color" hidden></div>
 <dialog id="themeDlg"><div style="padding:24px">
   <h2 style="font-size:26px">Theme</h2>
   <label style="margin-bottom:0">Mode</label><div class="mseg" id="modeSeg" role="group" aria-label="Mode"></div>
@@ -241,6 +261,6 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 </form></dialog>
 
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>
