@@ -10,5 +10,3 @@ export const firebaseConfig = {
   measurementId: "G-3TK7SL9HQM"
 };
 
-// Name of the shared budget in the database. Leave as is unless you want a second, separate budget.
-export const HOUSEHOLD = "home";

@@ -1,119 +1,107 @@
 # Household Budget
 
-A shared budget for Dakota and Alex. It shows what you spend each month, which bills each paycheck has to cover, and how much fun money each of you has left. Anything one of you changes shows up for the other right away, on any device.
+A simple, free budget planner for one person or a whole household. Add your income and bills, and it shows what you spend each month, which bills each paycheck has to cover, and how much fun money is left. Sign in with Google to sync across devices and share a budget with someone else.
 
-*(Setting the site up or moving it somewhere else? See [SETUP.md](SETUP.md).)*
+## Features
 
----
-
-## Signing in (or not)
-
-**Anyone can use the site without signing in.** The budget is saved in that browser only, so it won't appear on other devices, and clearing the browser's data erases it. New visitors start with an empty budget and can click **Try example bills** to see how it works.
-
-**Sign in with Google** (top-right) to save the budget to your account instead:
-
-| Who signs in | What they see |
-|---|---|
-| Dakota or Alex | The shared household budget. Changes show up for both of you. |
-| Anyone else | Their own private budget, synced across their devices. Nobody else can see it. |
-
-The line under the title always says which budget you're looking at. To go back to the browser-only budget, click **Sign out**.
-
-**Moving a browser-only budget into your account:** sign in. If your account's budget is empty, a button offers to copy over the bills saved in that browser.
+- **Monthly summary:** income, bills, savings and fun money per person, with a bar showing where the month's money goes
+- **Paycheck view:** the bills due in each two-week pay period, and what's left from that check
+- **Any bill schedule:** weekly, bi-weekly, monthly, quarterly or yearly, all converted to a monthly cost
+- **Pause bills:** keep a bill on the list without counting it
+- **Sharing:** invite someone by email, and you both see and edit the same budget live
+- **Backups:** download your budget as a file and restore it anytime
+- **Works on phones,** with a layout made for small screens
 
 ---
 
-## The summary at the top
+## Getting started
 
-**Fun money each** is the big number. It's what each of you has to spend per month after bills and savings.
+You can use the site right away with no account. Your budget is saved in that browser.
 
-The bar under it shows where the month's income goes: bills, savings, and each person's fun money.
+1. **Add your income** at the bottom of the page. Enter take-home pay per paycheck and how often you're paid. Add a line for each person who earns.
+2. **Set your payday.** Under Settings, enter any date you were paid. Paydays are counted every 14 days from it.
+3. **Set monthly savings,** if you put money aside before spending.
+4. **Add your bills** with **Add bill**.
 
-Beside it are four totals:
+Want to look around first? On an empty budget, click **Try example bills**.
+
+---
+
+## Signing in
+
+Click **Sign in with Google** in the top-right corner to save your budget to your account. You can then open it from any device.
+
+- Signing in gives you your own budget, which only you can see until you share it.
+- If you already set up a budget before signing in, a button offers to copy it into your account.
+- The line under the title always says which budget you're looking at.
+
+Click **Sign out** to go back to the budget saved in the browser.
+
+---
+
+## Sharing a budget
+
+1. Sign in and click **Share**.
+2. Type the other person's Google email and click **Share**.
+3. The site can't send email itself, so it gives you an invite message. Use **Copy message** or **Open in email** to send it.
+4. When they open the site and sign in with that email, they'll see a notice with **Join** and **No thanks** buttons.
+
+Once they join, you both see the same budget, and changes show up for each other within a second or two. Everyone on a budget can edit it and invite others.
+
+In the **Share** window you can also:
+- rename the budget
+- cancel an invite that hasn't been accepted
+- remove someone from the budget (the owner can't be removed)
+- **Leave** a budget someone else shared with you
+
+If you're on more than one budget, a menu in the top-right corner switches between them.
+
+---
+
+## The summary
+
+**Fun money each** is the big number. It's what each person has to spend per month after bills and savings, split evenly between everyone listed under Income.
 
 | Total | What it means |
 |---|---|
-| Monthly income | Both paychecks, converted to a monthly amount |
+| Monthly income | All income, converted to a monthly amount |
 | Monthly bills | Every active bill, converted to a monthly amount |
 | Left after bills | Income minus bills |
-| Fun money total | What's left after bills **and** savings, before it's split between you |
+| Fun money total | What's left after bills and savings, before it's split |
 
-Notes appear under the totals when something needs a look:
-- **Paused bills not counted.** How many bills are paused and how much they'd add per month.
-- **Active bill has no amount.** A bill is counted but has no dollar amount yet, so your totals are too low.
-- **Bills and savings are more than income.** You're overspending for the month.
+Notes appear under the totals when something needs a look: paused bills, active bills with no amount, or spending more than you earn.
 
 ---
 
 ## Paychecks
 
-The gray section shows the next payday and the two weeks it covers. Paydays come every other Friday.
+The gray section shows the next payday and the two weeks its check covers. Bills appear on the day they're charged, along with:
 
-- Each day of the two weeks is a box. Bills appear on the day they're charged.
-- **Combined paycheck** is both of your checks together.
-- **Due from this check** is the total of the bills in those two weeks.
-- **Left after these bills** is what remains from this paycheck.
+- **Combined paycheck:** all income for one pay period
+- **Due from this check:** the total of the bills in those two weeks
+- **Left after these bills:** what remains from the check
 
-Tap **The one after** to look ahead to the following paycheck, and **Next check** to go back.
-
-On a phone, this section shows a simple list of dates and bills instead of the boxes.
-
-Only **monthly** bills with a charge day show up here. Quarterly, yearly and bi-weekly bills, like Trash, Crunchyroll or Lawn Care, aren't tied to a paycheck. They're still counted in the monthly totals at the top.
+Use **The one after** to look ahead one pay period. Only monthly bills with a charge day appear here. Other bills still count in the monthly totals.
 
 ---
 
 ## Bills
 
-The bills list is sorted by the day of the month each bill is charged.
-
-**Find a bill:** type in the search box. It matches the name, category or notes.
-
-**Show only some bills:** use the menu next to the search box to show all bills, active ones or paused ones.
-
-**Add a bill:** click **Add bill** and fill in:
-- **Name**, such as "Spotify"
-- **Category**, such as Utilities, Debt or Home. You can pick one you've used before or type a new one.
-- **Frequency:** Weekly, Bi-Weekly, Monthly, Quarterly or Yearly
-- **Amount:** what you pay each time, not per month
-- **Charge day:** the day of the month it comes out, from 1 to 31. For a day the month doesn't have, like the 31st in a 30-day month, the bill lands on the last day.
-- **Notes**, which are optional
-
-**Change or delete a bill:** click **Edit** on its row. To delete, click **Delete** and then click it again to confirm.
-
-### Pausing a bill
-
-Use the **Paused** switch on a bill's row for something you're not paying right now, like a canceled subscription you might restart. A paused bill:
-- stays in the list, grayed out and crossed out
-- keeps its amount and details
-- isn't counted in the monthly totals, fun money or paychecks
-
-Flip the switch back to start counting it again.
-
-### What the columns mean
-
-| Column | Meaning |
+| Field | What to enter |
 |---|---|
-| Amount | What you pay each time it's charged |
-| Per month | That amount converted to a monthly cost |
-| Paid from | The payday whose check covers this bill's next charge (monthly bills only) |
+| Name | For example, "Electric" |
+| Category | Any label, such as Utilities, Debt or Subscriptions |
+| Frequency | Weekly, Bi-Weekly, Monthly, Quarterly or Yearly |
+| Amount | What you pay each time, not per month |
+| Charge day | Day of the month it's charged, from 1 to 31. In shorter months, a later day falls on the month's last day. |
+| Notes | Optional |
 
-On a phone, frequency, charge day and payday appear in small text under each bill's name.
+- **Search** finds bills by name, category or notes.
+- **The filter menu** shows all bills, active ones or paused ones.
+- **Edit** changes a bill. To delete one, click **Delete** in the editor and then click it again to confirm.
+- **The Paused switch** keeps a bill on the list, grayed out, but leaves it out of every total. Flip it back to count it again.
 
----
-
-## Income and settings
-
-At the bottom of the page:
-
-- **Income:** each person's take-home pay per paycheck and how often you're paid. Change a number and everything updates. Use **Add income** for a new source, or **Remove** (click twice) to take one away.
-- **Monthly savings:** how much you set aside each month before splitting fun money.
-- **A past payday:** any date you were paid. The site counts every 14 days from it to find your paydays. Only change it if your pay schedule shifts.
-
-Fun money is split evenly between everyone listed under Income.
-
----
-
-## How amounts are converted to monthly
+### How amounts become monthly
 
 | Frequency | Monthly amount |
 |---|---|
@@ -123,23 +111,26 @@ Fun money is split evenly between everyone listed under Income.
 | Quarterly | amount ÷ 3 |
 | Yearly | amount ÷ 12 |
 
-Income uses the same conversion, so a bi-weekly check of $1,300 counts as about $2,816.67 a month.
+Income is converted the same way.
 
 ---
 
 ## Backups
 
 Under **Backup** at the bottom of the page:
-- **Download backup** saves the budget you're looking at as a `.json` file.
-- **Restore from file** loads a backup file back in. Its bills are **added** to the current budget, and its income is used only if the budget has none yet.
+- **Download backup** saves the budget you're viewing as a `.json` file.
+- **Restore from file** loads a backup. Its bills are added to the current budget, and its income is used if the budget has none yet.
 
-A backup is also how you move a budget from one place to another, such as from one browser to another without signing in.
+Backups are also an easy way to move a budget between browsers or accounts.
 
 ---
 
-## Good to know
+## Privacy
 
-- **Changes save automatically.** There's no Save button except in the bill editor.
-- **Both of you can edit at the same time.** The latest change wins, and the other person sees it within a second or two.
-- **Works on a phone.** You can add the page to your home screen so it opens like an app.
-- **The Excel file isn't connected.** Updating `Expense Tracker.xlsx` won't change the site, and changes on the site won't change the file. Use the site as your main copy.
+- If you don't sign in, your budget never leaves your browser.
+- A signed-in budget is stored in the site's database. Only you and the people you share it with can read it.
+- Clearing your browser's data erases a budget that isn't signed in, so download a backup first.
+
+## Built with
+
+Plain HTML, CSS and JavaScript, hosted on GitHub Pages. Sign-in uses Firebase Authentication with Google, and saved budgets are stored in Cloud Firestore.

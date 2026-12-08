@@ -14,7 +14,7 @@
    LAYOUT: summary band, paycheck strip band, bills ledger, income & settings. */
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111,#f1f0ec);--mute:light-dark(#62615c,#a9a8a2);--plane:light-dark(#ecece8,#262624);--line:light-dark(#d8d8d4,#3a3a37);--yel:#ffe600;--warn:light-dark(#fff4c2,#3d3613)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
 h1,h2{font-weight:500;line-height:1.05;text-wrap:balance;margin:0}h2{font-size:clamp(24px,3vw,32px)}
@@ -52,10 +52,17 @@ input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);backgro
 #acct{display:flex;gap:10px;align-items:center;font-size:14px}
 .gbtn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;font-size:14px}
 #status{text-align:right;max-width:46ch}
+#acct{flex-wrap:wrap;justify-content:flex-end}#budgetPick{min-height:40px;font-size:14px}
+.invite{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:14px 16px;background:var(--yel);color:#111}
+.invite .btn{border-color:#111;color:#111}.invite .btn.solid{background:#111;color:#ffe600}
+#people{list-style:none;padding:0;margin:8px 0 0}#people li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+#shareMsg pre{white-space:pre-wrap;background:var(--plane);padding:12px;font-family:inherit;font-size:14px;line-height:1.5;margin:8px 0}
+dialog form#shareForm{padding:0}
 </style>
 <header class="band top wrap"><h1>Household Budget</h1>
  <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span id="status" class="mute">Loading your bills…</span>
- <span id="acct"><span id="who" class="mute"></span><button class="lnk" id="signOut" hidden>Sign out</button><button class="btn gbtn" id="signIn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button></span></div></header>
+ <span id="acct"><select id="budgetPick" aria-label="Which budget" hidden></select><button class="btn gbtn" id="shareBtn" hidden>Share</button><span id="who" class="mute"></span><button class="lnk" id="signOut" hidden>Sign out</button><button class="btn gbtn" id="signIn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button></span></div></header>
+<div class="wrap" id="invites" style="padding:0 max(5vw,16px)"></div>
 <main>
 <section class="band wrap hero" aria-label="Monthly summary">
   <div>
@@ -159,6 +166,17 @@ dialog form{padding:24px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:12
 .chk{display:flex;align-items:center;gap:10px;font-weight:600;margin-top:16px}.chk input{width:22px;min-height:22px;height:22px}
 </style>
 </main>
+<dialog id="shareDlg"><div style="padding:24px">
+  <h2 style="font-size:26px">Share this budget</h2>
+  <label>Budget name<input id="bName"></label>
+  <label style="margin-bottom:0">People with access</label>
+  <ul id="people"></ul>
+  <form id="shareForm" style="margin-top:18px"><label for="shareEmail">Add someone by their Google email</label>
+   <div style="display:flex;gap:10px;flex-wrap:wrap"><input id="shareEmail" type="email" autocomplete="off" placeholder="name@gmail.com" style="flex:1 1 220px"><button class="btn solid">Share</button></div></form>
+  <div id="shareMsg" role="status" style="margin-top:12px;font-size:15px"></div>
+  <p class="mute" style="font-size:14px">Everyone with access can see and change the budget and invite others. The owner can't be removed.</p>
+  <div class="acts" style="justify-content:flex-end"><button type="button" class="btn" id="shareClose">Done</button></div>
+</div></dialog>
 <dialog id="dlg"><form id="frm" method="dialog">
   <h2 id="dlgT" style="font-size:26px">Edit bill</h2>
   <label>Name<input name="name" required></label>

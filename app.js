@@ -50,7 +50,7 @@ function renderSummary(){
   $("#legend").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${esc(p[0])} <b class="num">${esc($$(p[1]))}</b></span>`).join("");
   $("#stats").innerHTML=[["Monthly income",t.inc],["Monthly bills",t.exp],["Left after bills",t.inc-t.exp],["Fun money total",t.fun]].map(([l,v])=>`<div><b class="num">${esc($$(v))}</b><span>${l}</span></div>`).join("");
   let a="";
-  if(!S.bills.length&&!S.income.length&&mode!=="loading")a+=`<div class="alert" style="background:var(--bg);border:1.5px solid var(--ink)"><b>New here?</b> Add your take-home pay under Income at the bottom, then add your bills. Everything stays in this browser unless you sign in.</div>`;
+  if(!S.bills.length&&!S.income.length&&mode!=="loading")a+=`<div class="alert" style="background:var(--bg);border:1.5px solid var(--ink)"><b>New here?</b> Add your take-home pay under Income at the bottom, then add your bills. ${mode==="local"?"Everything stays in this browser unless you sign in.":"Changes save to your account automatically."}</div>`;
   if(t.fun<0)a+=`<div class="alert">Bills and savings are more than income by <b class="num">${esc($$(-t.fun))}</b> a month.</div>`;
   if(t.missing.length)a+=`<div class="alert">${t.missing.length} active bill${t.missing.length>1?"s have":" has"} no amount: ${t.missing.map(b=>esc(b.name)).join(", ")}.</div>`;
   if(t.pausedN)a+=`<div class="alert" style="background:var(--bg);border:1px solid var(--line)">${t.pausedN} paused bill${t.pausedN>1?"s":""} not counted${t.paused?`: <b class="num">${esc($$(t.paused))}</b> a month`:""}.</div>`;
@@ -92,18 +92,20 @@ function render(){renderSummary();renderPaycheck();renderBills();
 
 /* ---------- storage ----------
    Signed out: the budget is saved in this browser only.
-   Signed in:  accounts allowed by firestore.rules share households/<HOUSEHOLD>;
-               anyone else gets a private budget at users/<their id>. */
-import { firebaseConfig, HOUSEHOLD } from "./firebase-config.js";
+   Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
+               its owner (or anyone already on it) adds an email to "invited"; when that person
+               signs in they see the invite and can join. firestore.rules enforces who sees what. */
+import { firebaseConfig } from "./firebase-config.js";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
-let fs=null,api=null,unsubs=[],base=[];
+let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
+const subs={};
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,16);
 const clean=o=>{const r={...o};delete r.id;return r};
 const LS="household-budget-local";
 function readLocal(){try{const v=JSON.parse(localStorage.getItem(LS)||"null");return v&&Array.isArray(v.bills)?v:null}catch(e){return null}}
 const localBills=()=>(readLocal()||{bills:[]}).bills;
 function saveLocal(){if(mode==="local")try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-const ref={col:c=>api.collection(fs,...base,c),doc:(c,id)=>api.doc(fs,...base,c,id),home:()=>api.doc(fs,...base)};
+const ref={col:c=>api.collection(fs,"budgets",active,c),doc:(c,id)=>api.doc(fs,"budgets",active,c,id),home:()=>api.doc(fs,"budgets",active)};
 async function put(col,obj){
   const arr=col==="bills"?S.bills:S.income,i=arr.findIndex(x=>x.id===obj.id);
   if(i<0)arr.push(obj);else arr[i]=obj;render();saveLocal();
@@ -113,29 +115,99 @@ async function remove(col,id){
   if(mode==="db")try{await api.deleteDoc(ref.doc(col,id))}catch(e){fail(e)}}
 let setT=null;
 function putSettings(patch){Object.assign(S.settings,patch);render();saveLocal();
-  if(mode==="db"){clearTimeout(setT);setT=setTimeout(async()=>{try{await api.setDoc(ref.home(),{...S.settings})}catch(e){fail(e)}},500)}}
+  if(mode==="db"){clearTimeout(setT);setT=setTimeout(async()=>{try{await api.setDoc(ref.home(),{settings:{...S.settings}},{merge:true})}catch(e){fail(e)}},500)}}
 function fail(e){$("#status").textContent=/permission/i.test(String(e&&(e.code||e.message||e)))?"You don't have permission to change this budget.":"Couldn't save that change. Check your connection and try again."}
 async function loadAll(data){
   if(!data||!Array.isArray(data.bills))throw new Error("That file isn't a budget backup.");
   for(const b of data.bills)await put("bills",{...b,id:String(b.id||uid())});
   if(!S.income.length&&Array.isArray(data.income))for(const i of data.income)await put("income",{...i,id:String(i.id||uid())});
   if(data.settings)putSettings({...DEFAULTS,...data.settings})}
-function stop(){unsubs.forEach(u=>u());unsubs=[]}
-function useLocal(note){stop();mode="local";S=readLocal()||{bills:[],income:[],settings:{...DEFAULTS}};
-  where=note||"Saved in this browser only. Sign in to sync across devices.";render()}
-function listen(label){
-  stop();mode="loading";S={bills:[],income:[],settings:{...DEFAULTS}};render();
-  const got={bills:false,income:false,settings:false};
-  const ready=k=>{got[k]=true;if(got.bills&&got.income&&got.settings){mode="db";where=label}render()};
-  const err=e=>{fail(e)};
-  unsubs=[
-   api.onSnapshot(ref.col("bills"),s=>{S.bills=s.docs.map(d=>({id:d.id,...d.data()}));ready("bills")},err),
-   api.onSnapshot(ref.col("income"),s=>{S.income=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready("income")},err),
-   api.onSnapshot(ref.home(),s=>{if(s.exists())S.settings={...DEFAULTS,...s.data()};ready("settings")},err)]}
+function stop(...keys){for(const k of keys.length?keys:Object.keys(subs)){if(subs[k])subs[k]();delete subs[k]}}
+function useLocal(note){stop();me=null;active=null;meta=null;budgets=[];invites=[];mode="local";
+  S=readLocal()||{bills:[],income:[],settings:{...DEFAULTS}};
+  where=note||"Saved in this browser only. Sign in to sync across devices and share.";renderAccount();render()}
+
+/* which budget is open, and its label */
+const others=()=>meta?Object.entries(meta.people||{}).filter(([k])=>k!==me.uid).map(([,p])=>p.email):[];
+function label(){if(!meta)return"Loading your bills…";
+  const o=others();
+  return active===me.uid?(o.length?`Your budget · shared with ${o.join(", ")}`:"Your budget · synced to your Google account")
+    :`${meta.name||"Shared budget"} · shared with you by ${(meta.people&&meta.people[meta.owner]||{}).email||"its owner"}`}
+function openBudget(id){
+  stop("bills","income","home");active=id;meta=null;mode="loading";S={bills:[],income:[],settings:{...DEFAULTS}};render();
+  try{localStorage.setItem("household-budget-active-"+me.uid,id)}catch(e){}
+  const got={bills:false,income:false,home:false};
+  const ready=k=>{got[k]=true;if(got.bills&&got.income&&got.home){mode="db";where=label()}render();renderAccount();renderShare()};
+  const lost=e=>{if(/permission/i.test(String(e&&e.code))&&active!==me.uid)openBudget(me.uid);else fail(e)};
+  subs.bills=api.onSnapshot(ref.col("bills"),s=>{S.bills=s.docs.map(d=>({id:d.id,...d.data()}));ready("bills")},lost);
+  subs.income=api.onSnapshot(ref.col("income"),s=>{S.income=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready("income")},lost);
+  subs.home=api.onSnapshot(ref.home(),s=>{if(!s.exists()){if(active!==me.uid)return openBudget(me.uid)}
+    meta=s.data()||{};S.settings={...DEFAULTS,...(meta.settings||{})};ready("home")},lost)}
+function pickDefault(){
+  let saved=null;try{saved=localStorage.getItem("household-budget-active-"+me.uid)}catch(e){}
+  const pick=budgets.find(b=>b.id===saved)||budgets.find(b=>b.owner!==me.uid)||budgets.find(b=>b.id===me.uid);
+  if(pick)openBudget(pick.id)}
+
+async function signedIn(u){
+  me={uid:u.uid,email:(u.email||"").toLowerCase(),name:u.displayName||u.email||"Me"};
+  mode="loading";render();renderAccount();
+  const own=api.doc(fs,"budgets",me.uid);
+  try{const snap=await api.getDoc(own);
+    if(!snap.exists())await api.setDoc(own,{name:`${String(me.name).split(" ")[0]}'s budget`,owner:me.uid,members:[me.uid],invited:[],
+      people:{[me.uid]:{email:me.email,name:me.name}},settings:{...DEFAULTS},created:api.serverTimestamp()})}
+  catch(e){return useLocal("Couldn't reach your saved budget, so this is the copy saved in this browser. Reload to try again.")}
+  subs.list=api.onSnapshot(api.query(api.collection(fs,"budgets"),api.where("members","array-contains",me.uid)),s=>{
+    budgets=s.docs.map(d=>({id:d.id,...d.data()}));
+    if(!active||!budgets.find(b=>b.id===active))pickDefault();renderAccount()},fail);
+  if(me.email&&u.emailVerified)subs.inv=api.onSnapshot(api.query(api.collection(fs,"budgets"),api.where("invited","array-contains",me.email)),s=>{
+    invites=s.docs.map(d=>({id:d.id,...d.data()}));renderAccount()},()=>{})}
+
+/* ---------- account bar, invites, sharing ---------- */
+function renderAccount(){
+  $("#who").textContent=me?me.email:"";$("#signOut").hidden=!me;$("#signIn").hidden=!!me||!api;$("#shareBtn").hidden=!me||!meta;
+  const pickEl=$("#budgetPick");pickEl.hidden=!me||budgets.length<2;
+  pickEl.innerHTML=budgets.map(b=>`<option value="${esc(b.id)}"${b.id===active?" selected":""}>${esc(b.id===me?.uid?"My budget":(b.name||"Shared budget"))}</option>`).join("");
+  $("#invites").innerHTML=invites.map(b=>`<div class="invite"><span><b>${esc(b.name||"A budget")}</b> was shared with you by ${esc((b.people&&b.people[b.owner]||{}).email||"someone")}.</span><span style="display:flex;gap:8px"><button class="btn solid" data-join="${esc(b.id)}">Join</button><button class="btn" data-decline="${esc(b.id)}">No thanks</button></span></div>`).join("")}
+async function join(id){try{await api.updateDoc(api.doc(fs,"budgets",id),{members:api.arrayUnion(me.uid),invited:api.arrayRemove(me.email),[`people.${me.uid}`]:{email:me.email,name:me.name}});openBudget(id)}catch(e){fail(e)}}
+async function decline(id){try{await api.updateDoc(api.doc(fs,"budgets",id),{invited:api.arrayRemove(me.email)})}catch(e){fail(e)}}
+const siteUrl=()=>location.origin+location.pathname;
+function inviteText(email){return `I shared our budget with you: ${siteUrl()}\nSign in with Google using ${email} and click Join.`}
+function renderShare(){
+  if(!$("#shareDlg").open||!meta)return;
+  const people=Object.entries(meta.people||{});
+  $("#bName").value=document.activeElement===$("#bName")?$("#bName").value:(meta.name||"");
+  $("#people").innerHTML=people.map(([id,p])=>{    const btn=id===meta.owner?"":id===me.uid?`<button class="lnk" data-leave="1">Leave</button>`:`<button class="lnk" data-rm="${esc(id)}">Remove</button>`;
+    const tags=[id===meta.owner?"owner":"",id===me.uid?"you":""].filter(Boolean).join(", ");
+    return `<li><span>${esc(p.email)}${tags?` <span class="mute">(${tags})</span>`:""}</span>${btn}</li>`}).join("")
+    +(meta.invited||[]).map(e=>`<li><span>${esc(e)} <span class="mute">· invited, hasn't joined</span></span><span><button class="lnk" data-copy="${esc(e)}">Copy invite</button><button class="lnk" data-cancel="${esc(e)}">Cancel</button></span></li>`).join("");
+}
+$("#shareBtn").onclick=()=>{$("#shareMsg").innerHTML="";$("#shareDlg").showModal();renderShare()};
+$("#shareClose").onclick=()=>$("#shareDlg").close();
+$("#bName").addEventListener("change",e=>{const n=e.target.value.trim();if(n)api.updateDoc(ref.home(),{name:n}).catch(fail)});
+$("#shareForm").addEventListener("submit",async e=>{e.preventDefault();
+  const email=$("#shareEmail").value.trim().toLowerCase(),msg=$("#shareMsg");
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){msg.textContent="Enter a full email address.";return}
+  if(Object.values(meta.people||{}).some(p=>p.email===email)){msg.textContent="That person already has access.";return}
+  try{await api.updateDoc(ref.home(),{invited:api.arrayUnion(email)});$("#shareEmail").value="";showInvite(email)}catch(err){fail(err);msg.textContent="Couldn't share. Try again."}});
+function showInvite(email){const t=inviteText(email);
+  $("#shareMsg").innerHTML=`<p><b>Shared with ${esc(email)}.</b> The site can't send email, so send them this:</p><pre id="invText"></pre>
+   <p style="display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" id="copyInv">Copy message</button><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent("Our shared budget")}&body=${encodeURIComponent(t)}">Open in email</a></p>`;
+  $("#invText").textContent=t;
+  $("#copyInv").onclick=async()=>{try{await navigator.clipboard.writeText(t);$("#copyInv").textContent="Copied"}catch(e){$("#copyInv").textContent="Select the text to copy"}}}
+$("#people").addEventListener("click",async e=>{const t=e.target.closest("button");if(!t)return;
+  if(!t.dataset.sure&&(t.dataset.rm||t.dataset.leave)){t.dataset.sure=1;t.textContent="Tap again";return}
+  try{
+    if(t.dataset.copy)return showInvite(t.dataset.copy);
+    if(t.dataset.cancel)await api.updateDoc(ref.home(),{invited:api.arrayRemove(t.dataset.cancel)});
+    if(t.dataset.rm)await api.updateDoc(ref.home(),{members:api.arrayRemove(t.dataset.rm),[`people.${t.dataset.rm}`]:api.deleteField()});
+    if(t.dataset.leave){const id=active;await api.updateDoc(api.doc(fs,"budgets",id),{members:api.arrayRemove(me.uid),[`people.${me.uid}`]:api.deleteField()});$("#shareDlg").close();openBudget(me.uid)}
+  }catch(err){fail(err)}});
+$("#invites").addEventListener("click",e=>{const j=e.target.closest("[data-join]"),d=e.target.closest("[data-decline]");if(j)join(j.dataset.join);if(d)decline(d.dataset.decline)});
+$("#budgetPick").addEventListener("change",e=>openBudget(e.target.value));
 
 (async()=>{
   useLocal();
-  if(!firebaseConfig||!firebaseConfig.apiKey||/PASTE/i.test(firebaseConfig.apiKey)){$("#acct").hidden=true;return}
+  if(!firebaseConfig||!firebaseConfig.apiKey||/PASTE/i.test(firebaseConfig.apiKey))return;
   try{
     const [app,auth,store]=await Promise.all(["firebase-app.js","firebase-auth.js","firebase-firestore.js"].map(f=>import(FB+f)));
     api={...auth,...store};
@@ -144,16 +216,9 @@ function listen(label){
     $("#signIn").onclick=async()=>{try{await auth.signInWithPopup(authObj,provider)}catch(e){
       if(!/popup-closed|cancelled-popup/.test(e.code||""))$("#status").textContent="Sign-in didn't finish: "+(e.code||e.message)}};
     $("#signOut").onclick=()=>auth.signOut(authObj);
-    auth.onAuthStateChanged(authObj,async u=>{
-      $("#who").textContent=u?(u.email||u.displayName||""):"";$("#signOut").hidden=!u;$("#signIn").hidden=!!u;
-      if(!u)return useLocal();
-      mode="loading";render();
-      let shared=false;
-      try{await store.getDoc(store.doc(fs,"households",HOUSEHOLD));shared=true}
-      catch(e){if(e.code!=="permission-denied")return useLocal("Couldn't reach your saved budget, so this is the copy saved in this browser. Reload to try again.")}
-      if(shared){base=["households",HOUSEHOLD];listen("Shared household budget · changes sync for both of you")}
-      else{base=["users",u.uid];listen("Your private budget · synced to your Google account")}});
-  }catch(e){$("#signIn").hidden=true;useLocal("Saved in this browser only. Sign-in is unavailable right now.")}
+    renderAccount();
+    auth.onAuthStateChanged(authObj,u=>u?signedIn(u):useLocal());
+  }catch(e){api=null;useLocal("Saved in this browser only. Sign-in is unavailable right now.")}
 })();
 
 /* ---------- backup ---------- */
