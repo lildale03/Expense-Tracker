@@ -11,6 +11,9 @@ A simple, free budget planner for one person or a whole household. Add your inco
 - **Mark bills paid:** tick a bill and it's crossed out in Coming up and on the calendar
 - **Savings goals:** say how much you want by when, and see how much to set aside
 - **Debt payoff:** track each debt's balance as it counts down to a payoff date
+- **Bank import:** bring in a CSV from your bank and review what changed (balance, bills paid, price changes, new repeating charges, paychecks) before anything is applied
+- **Spending:** everyday purchases by category, linked to your plan
+- **Autopay:** bills on autopay mark themselves paid on their charge date
 - **Bill calendar:** a month view of every bill and payday
 - **Separate pay schedules:** each person can be paid weekly, bi-weekly or monthly on their own days
 - **Any bill schedule:** weekly, bi-weekly, monthly, quarterly or yearly, all converted to a monthly cost
@@ -145,6 +148,7 @@ Bills appear on every date they're charged, including weekly, bi-weekly, quarter
 | Charge day *(monthly bills)* | Day of the month it's charged, from 1 to 31. In shorter months, a later day falls on the month's last day. |
 | Charge date *(all other bills)* | One date the bill is charged. It repeats from there: every week, every 2 weeks, every 3 months or every year. For example, a yearly bill dated March 14 shows up every March 14. |
 | Notes | Optional |
+| Autopay | Tick it for bills that pay themselves. On its charge date the bill counts as paid automatically. You can untick a date if a payment didn't go through. |
 
 - **Search** finds bills by name, category or notes.
 - **Sort** with the Sort menu: by next charge (soonest first), name, amount, monthly cost (highest or lowest first), category or frequency. On a larger screen you can also click a column heading to sort by it, and click it again to flip the order.
@@ -166,6 +170,37 @@ Bills appear on every date they're charged, including weekly, bi-weekly, quarter
 | Yearly | amount ÷ 12 |
 
 Income is converted the same way.
+
+---
+
+## Importing from your bank
+
+The site can read the CSV file most banks let you download from your account activity page, usually under **Download** or **Export**. Click **Import bank transactions** in the Spending section, or **import from your bank** in "How much will I have?".
+
+1. **Choose the file** and name the account, such as "Dakota checking".
+2. **Check the columns.** The site finds the date, description, amount and balance columns and shows a preview. Money out should have a minus sign. If it doesn't (common with credit card files), tick **Purchases show as positive numbers**. If the file has no balance column, you can type in the ending balance.
+3. **Review.** Nothing changes until you click **Apply**. You'll see:
+   - **Balance:** what the site expected for that date, what the bank shows, the difference, and how much untracked everyday spending explains it. Tick to update your balance.
+   - **Bills found:** charges that match your bills, ready to mark paid. Price changes ("Netflix charged $22.99, the bill says $21.07") and missing charge dates are listed unticked.
+   - **Repeating charges you aren't tracking**, such as a monthly Spotify charge, which you can add as bills.
+   - **Paychecks:** when deposits differ from your income amounts, or there's a repeating deposit you haven't listed.
+   - **Everyday spending** in the file, by category.
+4. **Apply** only what you ticked.
+
+Importing the same file again is safe: transactions already imported are skipped. Use **Remove imported transactions** at the bottom of the Spending section to clear them.
+
+---
+
+## Spending
+
+Imported purchases that aren't bills or transfers, for one month at a time (use **‹ Prev** and **Next ›**).
+
+- **Totals:** everyday spending, bills paid and money in for the month, plus your **usual** monthly everyday spending based on the last 60 days.
+- **Categories:** dining & fast food, groceries, shopping, gas & auto, entertainment, health, home & utilities, travel and other, each with a bar. Transfers and card payments are kept out.
+- **Fix a category** in the transaction list, and the site remembers it for that store from then on.
+- **Link a category to a plan line,** such as Dining & fast food → Fun money. The plan line then shows how much has been spent this month.
+
+Once you've imported transactions, **How much will I have?** also shows **With your usual spending**: the projection minus your typical daily everyday spending.
 
 ---
 
@@ -228,6 +263,7 @@ Your choice is saved on that device.
 
 ## Privacy
 
+- Bank imports are read in your browser. The site never asks for or sees your bank login. Imported transactions are saved with your budget (in the browser, or in your account if you're signed in) and shared only with people on that budget.
 - If you don't sign in, your budget never leaves your browser.
 - A signed-in budget is stored in the site's database. Only you and the people you share it with can read it.
 - Clearing your browser's data erases a budget that isn't signed in, so download a backup first.
