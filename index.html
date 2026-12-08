@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>try{const t=localStorage.getItem("household-budget-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Household Budget</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -17,6 +18,7 @@
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+.band.wrap,#invites{max-width:calc(1240px + 2 * max(5vw,16px))}
 h1,h2{font-weight:500;line-height:1.05;text-wrap:balance;margin:0}h2{font-size:clamp(24px,3vw,32px)}
 .mute{color:var(--mute)}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 button,input,select{font:inherit;font-size:16px;color:inherit}
@@ -30,39 +32,43 @@ input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);backgro
 <body>
 
 <style>
-.top{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;padding-bottom:0}
+.top{padding-bottom:0}.top h1{margin-top:18px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap}
 .top h1{font-size:clamp(32px,5vw,52px)}
 #status{font-size:14px}
-.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:end}
-.big{margin-top:10px;font-size:clamp(56px,9vw,112px);font-weight:300;line-height:1;letter-spacing:-.03em}
+.hero{display:flex;flex-wrap:wrap;gap:clamp(24px,4vw,56px);align-items:flex-end}
+.hero>div{flex:1 1 380px}.hero>div:first-child{container-type:inline-size;flex-grow:1.15}
+.big{margin-top:14px;font-size:clamp(44px,17cqi,112px);font-weight:300;line-height:1;letter-spacing:-.03em}
+.big mark{display:inline-block;max-width:100%}
 .big mark{background:var(--yel);color:#111;padding:0 .08em}
 .split{display:flex;height:56px;margin-top:22px;border:1.5px solid var(--ink)}
 .split div{height:100%;transition:width .4s ease}
 .legend{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;font-size:14px}
 .legend i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1px solid var(--ink)}
-.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1.5px solid var(--ink)}
+.stats{display:flex;flex-wrap:wrap;column-gap:16px;border-top:1.5px solid var(--ink)}
 .stats div{padding:14px 0;border-bottom:1px solid var(--line)}
-.stats div:nth-child(odd){padding-right:16px}
+.stats>div{flex:1 1 calc(50% - 16px);min-width:150px}
 .stats b{display:block;font-size:clamp(24px,3vw,32px);font-weight:500}
 .stats span{font-size:14px;color:var(--mute)}
 .alert{margin-top:14px;padding:10px 14px;background:var(--warn);font-size:14px}
-@media(max-width:760px){.hero{grid-template-columns:1fr}}
+
 </style>
 <style>
 #acct{display:flex;gap:10px;align-items:center;font-size:14px}
 .gbtn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 14px;font-size:14px}
-#status{text-align:right;max-width:46ch}
-#acct{flex-wrap:wrap;justify-content:flex-end}#budgetPick{min-height:40px;font-size:14px}
+#status{flex:1 1 260px;font-size:14px}
+#acct{flex-wrap:wrap}
+#themeBtn .moon{display:none}#themeBtn.dark .sun{display:none}#themeBtn.dark .moon{display:inline}#budgetPick{min-height:40px;font-size:14px}
 .invite{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:16px;padding:14px 16px;background:var(--yel);color:#111}
 .invite .btn{border-color:#111;color:#111}.invite .btn.solid{background:#111;color:#ffe600}
 #people{list-style:none;padding:0;margin:8px 0 0}#people li{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 #shareMsg pre{white-space:pre-wrap;background:var(--plane);padding:12px;font-family:inherit;font-size:14px;line-height:1.5;margin:8px 0}
 dialog form#shareForm{padding:0}
 </style>
-<header class="band top wrap"><h1>Household Budget</h1>
- <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px"><span id="status" class="mute">Loading your bills…</span>
- <span id="acct"><select id="budgetPick" aria-label="Which budget" hidden></select><button class="btn gbtn" id="shareBtn" hidden>Share</button><span id="who" class="mute"></span><button class="lnk" id="signOut" hidden>Sign out</button><button class="btn gbtn" id="signIn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button></span></div></header>
-<div class="wrap" id="invites" style="padding:0 max(5vw,16px)"></div>
+<header class="band top wrap"><div class="bar"><span id="status" class="mute">Loading your bills…</span>
+ <span id="acct"><button class="btn gbtn" id="themeBtn" type="button" aria-label="Switch to dark mode"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><g class="sun"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></g><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg><span id="themeTxt">Dark</span></button><select id="budgetPick" aria-label="Which budget" hidden></select><button class="btn gbtn" id="shareBtn" hidden>Share</button><span id="who" class="mute"></span><button class="lnk" id="signOut" hidden>Sign out</button><button class="btn gbtn" id="signIn"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Sign in with Google</button></span></div>
+<h1>Household Budget</h1></header>
+<div class="wrap" id="invites" style="padding:0 max(5vw,16px)" aria-live="polite"></div>
 <main>
 <section class="band wrap hero" aria-label="Monthly summary">
   <div>
@@ -83,27 +89,37 @@ dialog form#shareForm{padding:0}
 .seg{display:inline-flex;border:1.5px solid var(--ink)}
 .seg button{min-height:44px;padding:0 16px;border:0;background:transparent;cursor:pointer;font-weight:600}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
-.strip{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));border-top:1.5px solid var(--ink);border-left:1px solid var(--line)}
-.day{min-height:150px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:8px 6px;background:var(--bg)}
-.day.pay{box-shadow:inset 0 4px 0 var(--ink)}
-.day .d{font-size:13px;color:var(--mute)}.day .n{font-size:20px;font-weight:500}
-.chip{margin-top:6px;padding:4px 6px;font-size:13px;line-height:1.25;background:var(--plane);border-left:3px solid var(--ink);overflow-wrap:break-word;hyphens:auto}
-.day.pay .d{color:var(--ink);font-weight:700}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1.5px solid var(--ink);border-left:1px solid var(--line)}
+.dow{padding:6px 8px;font-size:13px;font-weight:600;color:var(--mute);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.cell{min-height:112px;padding:6px 8px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg)}
+.cell.out{background:transparent;color:var(--mute)}.cell.out .chip{opacity:.6}
+.cell.win{background:light-dark(#fff8c4,#33301a)}.cell.out.win{background:light-dark(#fffbe0,#2a2817)}
+.cell .n{display:inline-grid;place-items:center;min-width:28px;height:28px;font-size:16px;font-weight:500;border-radius:14px}
+.cell.today .n{background:var(--ink);color:var(--bg)}
+.pd{display:inline-block;margin-left:6px;padding:2px 6px;font:700 12px/1.2 inherit;font-family:inherit;background:var(--yel);color:#111;vertical-align:middle;border:0;cursor:pointer}
+.chip{display:block;width:100%;margin-top:5px;padding:3px 6px;font-family:inherit;font-size:13px;line-height:1.25;text-align:left;color:inherit;background:var(--plane);border:0;border-left:3px solid var(--ink);cursor:pointer;overflow-wrap:break-word}
 .chip .num{display:block;font-weight:600}
-.ptot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
-.ptot b{display:block;font-size:clamp(22px,3vw,30px);font-weight:500}
-.ptot span{font-size:14px;color:var(--mute)}
-@media(max-width:900px){.strip{grid-template-columns:repeat(7,minmax(0,1fr))}.day{min-height:120px}}
-.plist b{white-space:normal}.plist{display:none;border-top:1.5px solid var(--ink)}.plist div{display:grid;grid-template-columns:7.2em minmax(0,1fr) auto;gap:10px;white-space:nowrap;padding:12px 0;border-bottom:1px solid var(--line);background:none}
-@media(max-width:520px){.strip{display:none}.plist{display:block}.ptot{grid-template-columns:1fr}}
+.cell .tot{display:none;font-size:11px;font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.checksT{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin:28px 0 10px}
+.checksT h3{margin:0;font-size:20px;font-weight:500}
+.checks{display:flex;flex-wrap:wrap;gap:12px}
+.chk2{flex:1 1 220px;padding:14px 16px;text-align:left;font-family:inherit;font-size:16px;color:inherit;background:var(--bg);border:1.5px solid var(--line);cursor:pointer;border-radius:2px}
+.chk2[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 4px 0 var(--yel)}
+.chk2 b{display:block;font-size:18px;font-weight:600}.neg{color:light-dark(#c0261d,#ff7b72)}.chk2 .row{display:flex;justify-content:space-between;gap:10px;font-size:14px;margin-top:4px}
+.agenda{display:none;margin-top:16px;border-top:1.5px solid var(--ink)}
+.agenda>div{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.agenda .d{flex:0 0 6.8em;color:var(--mute);white-space:nowrap}.agenda .w{flex:1 1 auto}.agenda .a{white-space:nowrap}
+@media(max-width:600px){.cell{min-height:58px;padding:4px}.cell .chip,.cell .pd{display:none}.cell .tot{display:block}.cell.pay .n{box-shadow:0 0 0 2px var(--yel)}.dow{padding:4px;font-size:12px}.agenda{display:block}}
 </style>
-<section class="band paycheck" aria-label="Paycheck">
+<section class="band paycheck" aria-label="Bill calendar">
  <div class="wrap">
-  <div class="ph"><div><div class="mute" id="payLabel">Next paycheck</div><h2 id="payTitle">—</h2></div>
-   <div class="seg" role="group" aria-label="Which paycheck"><button id="pNext" aria-pressed="true">Next check</button><button id="pAfter" aria-pressed="false">The one after</button></div></div>
-  <div class="strip" id="strip"></div><div class="plist" id="plist"></div>
-  <div class="ptot" id="ptot"></div>
-  <p class="mute" style="font-size:14px;margin:14px 0 0">Only monthly bills with a charge day show here. Quarterly, yearly and bi-weekly bills still count in the monthly totals.</p>
+  <div class="ph"><div><div class="mute">Bill calendar</div><h2 id="calTitle">—</h2></div>
+   <div class="seg" role="group" aria-label="Change month"><button id="calPrev" aria-label="Previous month">‹ Prev</button><button id="calToday">Today</button><button id="calNext" aria-label="Next month">Next ›</button></div></div>
+  <div class="cal" id="cal"></div>
+  <div class="agenda" id="agenda"></div>
+  <div class="checksT"><h3>Paychecks this month</h3><span class="mute" id="checkAmt" style="font-size:14px"></span></div>
+  <div class="checks" id="checks"></div>
+  <p class="mute" style="font-size:14px;margin:14px 0 0">Pick a paycheck to highlight the two weeks it covers. Only monthly bills with a charge day appear on the calendar; quarterly, yearly and bi-weekly bills still count in the monthly totals.</p>
  </div>
 </section>
 
@@ -123,7 +139,7 @@ tr.missing td.amt{background:var(--warn)}
 .lnk{background:none;border:0;min-height:44px;padding:0 6px;cursor:pointer;text-decoration:underline;font-weight:600}
 .empty{padding:28px;text-align:center;background:var(--plane)}
 .meta{display:none;font-size:13px;color:var(--mute)}
-@media(max-width:640px){.bt thead,.bt .wide{display:none}.bt tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:0 8px;border-bottom:1px solid var(--line);padding:6px 0}.bt td{border:0;padding:4px 0}.meta{display:block}tr.paused .meta{text-decoration:line-through}}
+@media(max-width:820px){.bt thead,.bt .wide{display:none}.bt tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:0 8px;border-bottom:1px solid var(--line);padding:6px 0}.bt td{border:0;padding:4px 0}.meta{display:block}tr.paused .meta{text-decoration:line-through}}
 </style>
 <section class="band wrap" aria-label="Bills">
   <h2>Bills</h2>
@@ -137,18 +153,20 @@ tr.missing td.amt{background:var(--warn)}
 
 <style>
 .settings{background:var(--plane)}
-.inc{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:10px}
-.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:clamp(24px,4vw,56px)}
+.inc{display:flex;flex-wrap:wrap;gap:0 12px;align-items:flex-end;margin-top:12px;padding:4px 16px 12px;background:var(--bg);border:1px solid var(--line)}
+.inc>label{flex:1 1 140px;margin-top:10px}.inc>label.nm{flex-basis:170px}
+label select{display:block;width:100%;margin-top:4px;font-weight:400}
+.incfoot{flex:1 1 100%;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px;font-size:14px}
+.cols{display:flex;flex-wrap:wrap;gap:clamp(28px,4vw,56px)}.cols>div:first-child{flex:1.6 1 420px}.cols>div:last-child{flex:1 1 300px}
 label{display:block;font-size:14px;font-weight:600;margin:14px 0 4px}
 label input{display:block;width:100%;margin-top:4px;font-weight:400}
-@media(max-width:760px){.cols{grid-template-columns:1fr}.inc{grid-template-columns:1fr 1fr}}
+
 </style>
 <section class="band settings" aria-label="Income and settings">
  <div class="wrap cols">
   <div><h2>Income</h2><div id="income"></div><button class="btn" id="addInc" style="margin-top:14px">Add income</button></div>
   <div><h2>Settings</h2>
    <label>Monthly savings<input id="sav" type="number" min="0" step="1" inputmode="decimal"></label>
-   <label>A past payday (every 14 days from here)<input id="anchor" type="date"></label>
    <p class="mute" style="font-size:14px">Fun money each is what's left after bills and savings, split evenly between the people listed under income.</p>
    <h2 style="font-size:24px;margin-top:28px">Backup</h2>
    <p class="mute" style="font-size:14px;margin:8px 0 12px">Save a copy of this budget as a file, or load one back in. Restoring adds the file's bills to this budget.</p>
@@ -161,7 +179,7 @@ label input{display:block;width:100%;margin-top:4px;font-weight:400}
 <style>
 dialog{border:1.5px solid var(--ink);border-radius:2px;padding:0;width:min(520px,94vw);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:rgb(0 0 0/.45)}
-dialog form{padding:24px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>label{flex:1 1 180px}
 .acts{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:22px}
 .chk{display:flex;align-items:center;gap:10px;font-weight:600;margin-top:16px}.chk input{width:22px;min-height:22px;height:22px}
 </style>
@@ -192,6 +210,6 @@ dialog form{padding:24px}.row2{display:grid;grid-template-columns:1fr 1fr;gap:12
 </form></dialog>
 
 
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

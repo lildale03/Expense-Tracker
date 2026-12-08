@@ -5,12 +5,14 @@ A simple, free budget planner for one person or a whole household. Add your inco
 ## Features
 
 - **Monthly summary:** income, bills, savings and fun money per person, with a bar showing where the month's money goes
-- **Paycheck view:** the bills due in each two-week pay period, and what's left from that check
+- **Bill calendar:** a month view of every bill and payday, with what each paycheck covers and what's left from it
+- **Separate pay schedules:** each person can be paid weekly, bi-weekly or monthly on their own days
 - **Any bill schedule:** weekly, bi-weekly, monthly, quarterly or yearly, all converted to a monthly cost
 - **Pause bills:** keep a bill on the list without counting it
 - **Sharing:** invite someone by email, and you both see and edit the same budget live
 - **Backups:** download your budget as a file and restore it anytime
-- **Works on phones,** with a layout made for small screens
+- **Works on any screen:** phone, tablet, laptop or a large monitor
+- **Light and dark mode:** follows your device's setting, or pick one with the button at the top
 
 ---
 
@@ -18,10 +20,9 @@ A simple, free budget planner for one person or a whole household. Add your inco
 
 You can use the site right away with no account. Your budget is saved in that browser.
 
-1. **Add your income** at the bottom of the page. Enter take-home pay per paycheck and how often you're paid. Add a line for each person who earns.
-2. **Set your payday.** Under Settings, enter any date you were paid. Paydays are counted every 14 days from it.
-3. **Set monthly savings,** if you put money aside before spending.
-4. **Add your bills** with **Add bill**.
+1. **Add your income** at the bottom of the page: one entry per person or paycheck, with take-home pay, how often it comes, and which day.
+2. **Set monthly savings,** if you put money aside before spending.
+3. **Add your bills** with **Add bill**.
 
 Want to look around first? On an empty budget, click **Try example bills**.
 
@@ -73,15 +74,18 @@ Notes appear under the totals when something needs a look: paused bills, active 
 
 ---
 
-## Paychecks
+## Bill calendar
 
-The gray section shows the next payday and the two weeks its check covers. Bills appear on the day they're charged, along with:
+The calendar shows the whole month. Each bill appears on the day it's charged, and each payday is marked in yellow with the name of who gets paid.
 
-- **Combined paycheck:** all income for one pay period
-- **Due from this check:** the total of the bills in those two weeks
-- **Left after these bills:** what remains from the check
+- Use **‹ Prev** and **Next ›** to change months, and **Today** to come back. Today's date is circled.
+- Under the calendar, **Paychecks this month** has a card for each payday. It shows who was paid and how much, plus the bills due before the next payday, their total, and what's **Left**. If that payday doesn't cover those bills, the card says **Short** in red.
+- Click a card or a yellow **Payday** tag to highlight the days that paycheck covers.
+- Click a bill on the calendar to edit it.
 
-Use **The one after** to look ahead one pay period. Only monthly bills with a charge day appear here. Other bills still count in the monthly totals.
+On a phone, each day shows the total due that day, and a list underneath gives every payday and bill in date order.
+
+Only monthly bills with a charge day appear on the calendar. Quarterly, yearly and bi-weekly bills still count in the monthly totals.
 
 ---
 
@@ -115,6 +119,27 @@ Income is converted the same way.
 
 ---
 
+## Income and settings
+
+Each income entry has its own schedule, so people paid on different schedules can share a budget.
+
+| How often | You choose |
+|---|---|
+| Weekly | The day of the week, such as Friday |
+| Bi-Weekly | Any recent payday. It repeats every 14 days from there. |
+| Monthly | The day of the month. In shorter months, a later day falls on the month's last day. |
+| Quarterly / Yearly | One payday. It repeats every 3 or 12 months. |
+
+Under each entry you'll see its schedule and next payday, such as "Paid every other Friday · next Fri, Dec 11". Enter **Per paycheck** as the take-home amount of a single paycheck. Use **Add income** for another person or job, and **Remove** (click twice) to delete one.
+
+**Monthly savings** is set aside before fun money is split. Fun money is split evenly between everyone listed under Income.
+
+### Which paycheck pays a bill
+
+A bill is paid from the most recent payday on or before its charge date. The **Paid from** column in the bills list shows which paycheck that is, for example "Dec 11 check".
+
+---
+
 ## Backups
 
 Under **Backup** at the bottom of the page:
@@ -122,6 +147,12 @@ Under **Backup** at the bottom of the page:
 - **Restore from file** loads a backup. Its bills are added to the current budget, and its income is used if the budget has none yet.
 
 Backups are also an easy way to move a budget between browsers or accounts.
+
+---
+
+## Light and dark mode
+
+The site starts out matching your device's light or dark setting. Use the **Light** / **Dark** button in the top bar to switch. The site remembers your choice on that device.
 
 ---
 

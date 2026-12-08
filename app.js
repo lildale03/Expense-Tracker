@@ -1,7 +1,7 @@
 const DEFAULTS={savings:0,anchor:"2025-01-03"};
 // Generic example data for visitors who want to try the site. No one's real budget is in this file.
 const SAMPLE={settings:{savings:150,anchor:"2025-01-03"},
-income:[{id:"p1",name:"Person 1",freq:"Bi-Weekly",amount:1400,order:1},{id:"p2",name:"Person 2",freq:"Bi-Weekly",amount:1200,order:2}],
+income:[{id:"p1",name:"Person 1",freq:"Weekly",amount:650,anchor:"2025-01-03",order:1},{id:"p2",name:"Person 2",freq:"Bi-Weekly",amount:1200,anchor:"2025-01-10",order:2}],
 bills:[["Home","Rent","Monthly",1,1500],["Utilities","Electric","Monthly",8,120],["Utilities","Internet","Monthly",12,70],["Utilities","Phone","Monthly",15,90],["Debt","Credit Card","Monthly",20,150],["Utilities","Car Insurance","Monthly",24,140],["Entertainment","Streaming","Monthly",27,18],["Subscriptions","Gym","Monthly",5,40,1],["Subscriptions","Warehouse Club","Yearly",null,65]]
  .map((b,i)=>({id:"s"+(i+1),category:b[0],name:b[1],freq:b[2],day:b[3],amount:b[4],notes:"",paused:!!b[5]}))};
 
@@ -21,17 +21,36 @@ const monthly=(f,a)=>(+a||0)*(PER_YEAR[f]||0)/12;
 const num=v=>v===""||v==null||isNaN(+v)?null:+v;
 
 let S={bills:[],income:[],settings:{...DEFAULTS}};
-let mode="loading",view=0,where="";
+let mode="loading",where="";
 const got={bills:false,income:false,settings:false};
 
-function nextPayday(){const a=parseYMD(S.settings.anchor),n=Math.max(0,Math.ceil(diff(today(),a)/14));return addDays(a,14*n)}
+const dim=d=>new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
+const DOW=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+/* Each income has its own schedule: freq + anchor (any real payday, YYYY-MM-DD); monthly pay may also set payDom. */
+const incAnchor=i=>parseYMD(i.anchor||S.settings.anchor||DEFAULTS.anchor);
+function paysOf(i,from,to){const a=incAnchor(i),out=[];
+  if(i.freq==="Weekly"||i.freq==="Bi-Weekly"){const st=i.freq==="Weekly"?7:14;let p=addDays(a,st*Math.ceil(diff(from,a)/st));while(p<=to){out.push(p);p=addDays(p,st)}return out}
+  const step=i.freq==="Quarterly"?3:i.freq==="Yearly"?12:1,dom=+i.payDom||a.getDate();
+  for(let m=new Date(from.getFullYear(),from.getMonth(),1);m<=to;m=new Date(m.getFullYear(),m.getMonth()+1,1)){
+    const mo=(m.getFullYear()-a.getFullYear())*12+m.getMonth()-a.getMonth();if(((mo%step)+step)%step)continue;
+    const d=new Date(m.getFullYear(),m.getMonth(),Math.min(dom,dim(m)));if(d>=from&&d<=to)out.push(d)}
+  return out}
+function payEvents(from,to){const map=new Map();
+  for(const i of S.income)for(const d of paysOf(i,from,to)){const k=+d;if(!map.has(k))map.set(k,{date:d,people:[],total:0});const e=map.get(k);e.people.push(i);e.total+=+i.amount||0}
+  return[...map.values()].sort((a,b)=>a.date-b.date)}
+const nextPayAfter=d=>(payEvents(addDays(d,1),addDays(d,400))[0]||{}).date||null;
+const payOnOrBefore=d=>{const e=payEvents(addDays(d,-400),d);return e.length?e[e.length-1].date:null};
+function nextPayday(){const t=today();return(payEvents(t,addDays(t,400))[0]||{}).date||t}
+const who=e=>e.people.map((p,i)=>p.name||"Income "+(i+1)).join(" & ");
+function scheduleText(i){const a=incAnchor(i);
+  return i.freq==="Weekly"?`every ${DOW[a.getDay()]}`:i.freq==="Bi-Weekly"?`every other ${DOW[a.getDay()]}`:i.freq==="Monthly"?`on day ${+i.payDom||a.getDate()} of each month`:i.freq==="Quarterly"?"every 3 months":"once a year"}
 function chargeOnOrAfter(day,start){
   const clamp=(y,m)=>new Date(y,m,Math.min(day,new Date(y,m+1,0).getDate()));
   let d=clamp(start.getFullYear(),start.getMonth());
   if(d<start)d=clamp(start.getFullYear(),start.getMonth()+1);
   return d}
 function billsInWindow(start){
-  const end=addDays(start,14);
+  const end=nextPayAfter(start)||addDays(start,14);
   return S.bills.filter(b=>!b.paused&&b.freq==="Monthly"&&b.day).map(b=>({b,date:chargeOnOrAfter(+b.day,start)})).filter(x=>x.date<end).sort((x,y)=>x.date-y.date)}
 function totals(){
   const inc=S.income.reduce((s,i)=>s+monthly(i.freq,i.amount),0);
@@ -44,7 +63,7 @@ function totals(){
 function renderSummary(){
   const t=totals();
   $("#funEach").textContent=$$(t.each);
-  const parts=[["Bills",t.exp,"#111"],["Savings",t.sav,"#9a9a94"],...S.income.map((p,i)=>[`${p.name||"Person "+(i+1)}'s fun money`,Math.max(0,t.fun)/t.people,i%2?"#ffe600":"#fff3a0"])];
+  const parts=[["Bills",t.exp,"var(--ink)"],["Savings",t.sav,"#9a9a94"],...S.income.map((p,i)=>[`${p.name||"Person "+(i+1)}'s fun money`,Math.max(0,t.fun)/t.people,i%2?"#ffe600":"#fff3a0"])];
   const whole=Math.max(t.inc,parts.reduce((s,p)=>s+p[1],0))||1;
   $("#split").innerHTML=parts.map(p=>`<div style="width:${(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("");
   $("#legend").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${esc(p[0])} <b class="num">${esc($$(p[1]))}</b></span>`).join("");
@@ -56,21 +75,39 @@ function renderSummary(){
   if(t.pausedN)a+=`<div class="alert" style="background:var(--bg);border:1px solid var(--line)">${t.pausedN} paused bill${t.pausedN>1?"s":""} not counted${t.paused?`: <b class="num">${esc($$(t.paused))}</b> a month`:""}.</div>`;
   $("#alerts").innerHTML=a}
 
+let calM=null,selPay=null,lastAnchor=null;
+const sameDay=(a,b)=>+a===+b;
+function billsOn(d){return S.bills.filter(b=>!b.paused&&b.freq==="Monthly"&&b.day&&Math.min(+b.day,dim(d))===d.getDate())}
+const paydaysIn=m=>payEvents(m,new Date(m.getFullYear(),m.getMonth()+1,0));
+const shortMoney=v=>v>=1000?"$"+(v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,"")+"k":"$"+Math.round(v);
 function renderPaycheck(){
-  const P=addDays(nextPayday(),14*view),items=billsInWindow(P),due=items.reduce((s,x)=>s+(+x.b.amount||0),0);
-  const check=S.income.reduce((s,i)=>s+monthly(i.freq,i.amount)*12/26,0);
-  $("#payLabel").textContent=view?"The paycheck after":"Next paycheck";
-  $("#payTitle").textContent=`${fmtD(P,{weekday:"long",month:"long",day:"numeric"})} – ${fmtD(addDays(P,13),{month:"short",day:"numeric"})}`;
-  $("#pNext").setAttribute("aria-pressed",!view);$("#pAfter").setAttribute("aria-pressed",!!view);
-  let h="";
-  for(let i=0;i<14;i++){const d=addDays(P,i),here=items.filter(x=>+x.date===+d);
-    h+=`<div class="day${i===0?" pay":""}"><div class="d">${i===0?"Payday":fmtD(d,{weekday:"short"})}</div><div class="n">${d.getDate()}</div>${here.map(x=>`<div class="chip">${esc(x.b.name)}<span class="num">${x.b.amount==null?"no amount":esc($$(x.b.amount))}</span></div>`).join("")}</div>`}
-  $("#strip").innerHTML=h;
-  $("#plist").innerHTML=items.map(x=>`<div><span class="mute">${esc(fmtD(x.date))}</span><b>${esc(x.b.name)}</b><span class="num">${x.b.amount==null?"no amount":esc($$(x.b.amount))}</span></div>`).join("")||`<div><span></span><span class="mute">No bills due from this check.</span><span></span></div>`;
-  $("#ptot").innerHTML=[["Combined paycheck",check],[`Due from this check (${items.length} bills)`,due],["Left after these bills",check-due]].map(([l,v])=>`<div><b class="num">${esc($$(v))}</b><span>${esc(l)}</span></div>`).join("")}
+  const t=today();
+  if(!calM)calM=new Date(t.getFullYear(),t.getMonth(),1);
+  const sk=JSON.stringify(S.income.map(i=>[i.freq,i.anchor,i.payDom]))+S.settings.anchor;if(sk!==lastAnchor){lastAnchor=sk;selPay=null}
+  if(!selPay)selPay=nextPayday();
+  $("#calTitle").textContent=calM.toLocaleDateString("en-US",{month:"long",year:"numeric"});
+  const start=addDays(calM,-calM.getDay()),lastDay=new Date(calM.getFullYear(),calM.getMonth()+1,0),end=addDays(lastDay,6-lastDay.getDay());
+  const wEnd=nextPayAfter(selPay)||addDays(selPay,14),evs=new Map(payEvents(start,end).map(e=>[+e.date,e]));
+  let h=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>`<div class="dow">${d}</div>`).join("");
+  for(let d=start;d<=end;d=addDays(d,1)){
+    const ev=evs.get(+d),bills=billsOn(d),pay=!!ev,out=d.getMonth()!==calM.getMonth(),win=d>=selPay&&d<wEnd;
+    const tot=bills.reduce((s,b)=>s+(+b.amount||0),0);
+    h+=`<div class="cell${out?" out":""}${win?" win":""}${pay?" pay":""}${sameDay(d,t)?" today":""}" aria-label="${esc(fmtD(d,{weekday:"long",month:"long",day:"numeric"}))}${pay?", payday for "+esc(who(ev)):""}${bills.length?`, ${bills.length} bill${bills.length>1?"s":""}`:""}"><span class="n">${d.getDate()}</span>${pay?`<button class="pd" data-pay="${ymd(d)}" title="Payday: ${esc(who(ev))}">Payday · ${esc(who(ev))}</button>`:""}${bills.map(b=>`<button class="chip" data-e="${esc(b.id)}">${esc(b.name)}<span class="num">${b.amount==null?"no amount":esc($$(b.amount))}</span></button>`).join("")}${tot?`<div class="tot num">${esc(shortMoney(tot))}</div>`:""}</div>`}
+  $("#cal").innerHTML=h;
+  // phone agenda: the month's paydays and bills, by date
+  let ag="";
+  for(let d=new Date(calM);d<=lastDay;d=addDays(d,1)){
+    const ev=evs.get(+d);if(ev)ag+=`<div><span class="d">${esc(fmtD(d))}</span><b class="w">Payday · ${esc(who(ev))}</b><span class="a num">${esc($$(ev.total))}</span></div>`;
+    for(const b of billsOn(d))ag+=`<div><span class="d">${esc(fmtD(d))}</span><span class="w">${esc(b.name)}</span><span class="a num">${b.amount==null?"—":esc($$(b.amount))}</span></div>`}
+  $("#agenda").innerHTML=ag||`<div><span class="mute">No bills this month.</span></div>`;
+  const pays=paydaysIn(calM);
+  $("#checkAmt").textContent=S.income.map(i=>`${i.name||"Income"}: ${scheduleText(i)}`).join(" · ");
+  $("#checks").innerHTML=pays.map(ev=>{const P=ev.date,nx=nextPayAfter(P)||addDays(P,14),items=billsInWindow(P),due=items.reduce((s,x)=>s+(+x.b.amount||0),0),chk=ev.total;
+    return `<button class="chk2" data-pay="${ymd(P)}" aria-pressed="${sameDay(P,selPay)}"><b>${esc(fmtD(P))}</b><span class="mute" style="font-size:13px">${esc(who(ev))} paid ${esc($$(chk))} · covers through ${esc(fmtD(addDays(nx,-1),{month:"short",day:"numeric"}))}</span>
+      <span class="row"><span>Bills due (${items.length})</span><span class="num">${esc($$(due))}</span></span><span class="row"><span>${chk-due<0?"Short":"Left"}</span><b class="num${chk-due<0?" neg":""}" style="font-size:15px;display:inline">${esc($$(Math.abs(chk-due)))}</b></span></button>`}).join("")||`<p class="mute">No paydays this month.</p>`}
 
 function renderBills(){
-  const q=$("#q").value.trim().toLowerCase(),f=$("#filt").value,P=nextPayday();
+  const q=$("#q").value.trim().toLowerCase(),f=$("#filt").value,T=today();
   const list=S.bills.filter(b=>(f==="all"||(f==="paused")===!!b.paused)&&(!q||`${b.name} ${b.category} ${b.notes}`.toLowerCase().includes(q)))
     .sort((a,b)=>(a.day||99)-(b.day||99)||String(a.name).localeCompare(b.name));
   $("#cats").innerHTML=[...new Set(S.bills.map(b=>b.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("");
@@ -78,13 +115,18 @@ function renderBills(){
     $("#bills").innerHTML=`<div class="empty"><p>No bills yet. Add your first one, or:</p><p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${hasLocal?`<button class="btn solid" data-act="copyLocal">Copy the ${hasLocal} bills saved in this browser</button>`:""}<button class="btn" data-act="import">Restore from a backup file</button>${mode==="local"?`<button class="btn" data-act="sample">Try example bills</button>`:""}</p></div>`;return}
   if(!list.length){$("#bills").innerHTML=`<div class="empty">No bills match.</div>`;return}
   $("#bills").innerHTML=`<table class="bt"><thead><tr><th>Bill</th><th>Frequency</th><th class="r">Day</th><th class="r">Amount</th><th class="r">Per month</th><th>Paid from</th><th>Paused</th><th></th></tr></thead><tbody>${list.map(b=>{
-    const w=!b.paused&&b.freq==="Monthly"&&b.day?chargeOnOrAfter(+b.day,P):null,win=w?addDays(P,14*Math.floor(diff(w,P)/14)):null;
+    const w=!b.paused&&b.freq==="Monthly"&&b.day?chargeOnOrAfter(+b.day,T):null,win=w?payOnOrBefore(w):null;
     return `<tr class="${b.paused?"paused":""}${!b.paused&&num(b.amount)==null?" missing":""}"><td><b>${esc(b.name)}</b><span class="cat">${esc(b.category)}</span><span class="meta">${esc([b.freq,b.day?"day "+b.day:"",win?fmtD(win,{month:"short",day:"numeric"})+" check":""].filter(Boolean).join(" · "))}</span></td><td class="wide">${esc(b.freq)}</td><td class="r num wide">${b.day?esc(b.day):"—"}</td><td class="r num amt">${num(b.amount)==null?"—":esc($$(b.amount))}</td><td class="r num wide">${esc($$(monthly(b.freq,b.amount)))}</td><td class="num wide">${win?esc(fmtD(win,{month:"short",day:"numeric"}))+" check":"—"}</td><td class="keep"><button class="sw" role="switch" aria-checked="${!!b.paused}" aria-label="Pause ${esc(b.name)}" data-p="${esc(b.id)}"></button></td><td class="keep"><button class="lnk" data-e="${esc(b.id)}">Edit</button></td></tr>`}).join("")}</tbody></table>`}
 
 function renderIncome(){
-  $("#income").innerHTML=S.income.map(i=>`<div class="inc" data-i="${esc(i.id)}"><input aria-label="Name" data-k="name" value="${esc(i.name)}"><select aria-label="How often" data-k="freq">${Object.keys(PER_YEAR).map(f=>`<option${f===i.freq?" selected":""}>${f}</option>`).join("")}</select><input aria-label="Amount per paycheck" data-k="amount" type="number" step="0.01" inputmode="decimal" value="${esc(i.amount??"")}"><button class="lnk" data-x="${esc(i.id)}" aria-label="Remove ${esc(i.name)}">Remove</button></div>`).join("")||`<p class="mute">No income added.</p>`;
-  if(document.activeElement!==$("#sav"))$("#sav").value=S.settings.savings??"";
-  if(document.activeElement!==$("#anchor"))$("#anchor").value=S.settings.anchor||""}
+  $("#income").innerHTML=S.income.map(i=>{const a=incAnchor(i);let when;
+    if(i.freq==="Weekly")when=`<label>Paid every<select data-k="wday">${DOW.map((d,n)=>`<option value="${n}"${n===a.getDay()?" selected":""}>${d}</option>`).join("")}</select></label>`;
+    else if(i.freq==="Monthly")when=`<label>Day of month<input data-k="dom" type="number" min="1" max="31" inputmode="numeric" value="${esc(+i.payDom||a.getDate())}"></label>`;
+    else when=`<label>${i.freq==="Bi-Weekly"?"Any recent payday":"A payday"}<input data-k="anchor" type="date" value="${esc(ymd(a))}"></label>`;
+    const nx=paysOf(i,today(),addDays(today(),400))[0];
+    return `<div class="inc" data-i="${esc(i.id)}"><label class="nm">Name<input data-k="name" value="${esc(i.name)}"></label><label>How often<select data-k="freq">${Object.keys(PER_YEAR).map(f=>`<option${f===i.freq?" selected":""}>${f}</option>`).join("")}</select></label><label>Per paycheck ($)<input data-k="amount" type="number" step="0.01" inputmode="decimal" value="${esc(i.amount??"")}"></label>${when}
+      <div class="incfoot"><span class="mute">Paid ${esc(scheduleText(i))}${nx?` · next ${esc(fmtD(nx))}`:""}</span><button class="lnk" data-x="${esc(i.id)}" aria-label="Remove ${esc(i.name)}">Remove</button></div></div>`}).join("")||`<p class="mute">No income added yet.</p>`;
+  if(document.activeElement!==$("#sav"))$("#sav").value=S.settings.savings??""}
 
 function render(){renderSummary();renderPaycheck();renderBills();
   if(!$("#income").contains(document.activeElement))renderIncome();
@@ -95,7 +137,7 @@ function render(){renderSummary();renderPaycheck();renderBills();
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=3";
+import { firebaseConfig } from "./firebase-config.js?v=5";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -122,7 +164,8 @@ async function loadAll(data){
   if(!data||!Array.isArray(data.bills))throw new Error("That file isn't a budget backup.");
   for(const b of data.bills)await put("bills",{...b,id:String(b.id||uid())});
   if(!S.income.length&&Array.isArray(data.income))for(const i of data.income)await put("income",{...i,id:String(i.id||uid())});
-  if(data.settings)putSettings({...DEFAULTS,...data.settings})}
+  if(data.settings){Object.assign(S.settings,DEFAULTS,data.settings);render();saveLocal();
+    if(mode==="db")try{await api.setDoc(ref.home(),{settings:{...S.settings}},{merge:true})}catch(e){fail(e,"restoring settings")}}}
 function stop(...keys){for(const k of keys.length?keys:Object.keys(subs)){if(subs[k])subs[k]();delete subs[k]}}
 function useLocal(note){stop();me=null;active=null;meta=null;budgets=[];invites=[];mode="local";
   S=readLocal()||{bills:[],income:[],settings:{...DEFAULTS}};
@@ -222,6 +265,15 @@ $("#budgetPick").addEventListener("change",e=>openBudget(e.target.value));
   }catch(e){api=null;useLocal("Saved in this browser only. Sign-in is unavailable right now.")}
 })();
 
+/* ---------- light / dark ---------- */
+const mq=matchMedia("(prefers-color-scheme: dark)");
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==="dark":mq.matches};
+function paintTheme(){const d=isDark(),b=$("#themeBtn");b.classList.toggle("dark",!d);
+  $("#themeTxt").textContent=d?"Light":"Dark";b.setAttribute("aria-label",d?"Switch to light mode":"Switch to dark mode")}
+$("#themeBtn").onclick=()=>{const next=isDark()?"light":"dark";document.documentElement.dataset.theme=next;
+  try{localStorage.setItem("household-budget-theme",next)}catch(e){}paintTheme()};
+mq.addEventListener("change",paintTheme);paintTheme();
+
 /* ---------- backup ---------- */
 function exportJSON(){
   const data={app:"household-budget",version:1,exported:new Date().toISOString(),settings:S.settings,income:S.income,bills:S.bills};
@@ -254,13 +306,26 @@ $("#bills").addEventListener("click",e=>{const p=e.target.closest("[data-p]"),ed
   if(p){const b=S.bills.find(x=>x.id===p.dataset.p);if(b)put("bills",{...b,paused:!b.paused})}
   if(ed){const b=S.bills.find(x=>x.id===ed.dataset.e);if(b)openBill(b)}});
 $("#q").addEventListener("input",renderBills);$("#filt").addEventListener("change",renderBills);
-$("#pNext").onclick=()=>{view=0;renderPaycheck()};$("#pAfter").onclick=()=>{view=1;renderPaycheck()};
+function goMonth(m){calM=m;const t=today();const ps=paydaysIn(m);
+  selPay=m.getFullYear()===t.getFullYear()&&m.getMonth()===t.getMonth()?nextPayday():(ps[0]?ps[0].date:selPay);renderPaycheck()}
+$("#calPrev").onclick=()=>goMonth(new Date(calM.getFullYear(),calM.getMonth()-1,1));
+$("#calNext").onclick=()=>goMonth(new Date(calM.getFullYear(),calM.getMonth()+1,1));
+$("#calToday").onclick=()=>{const t=today();selPay=null;goMonth(new Date(t.getFullYear(),t.getMonth(),1))};
+document.querySelector(".paycheck").addEventListener("click",e=>{const p=e.target.closest("[data-pay]"),c=e.target.closest(".chip[data-e]");
+  if(p){selPay=parseYMD(p.dataset.pay);renderPaycheck()}
+  if(c){const b=S.bills.find(x=>x.id===c.dataset.e);if(b)openBill(b)}});
 $("#income").addEventListener("change",e=>{const row=e.target.closest("[data-i]"),k=e.target.dataset.k;if(!row||!k)return;
   const i=S.income.find(x=>x.id===row.dataset.i);if(!i)return;
-  put("income",{...i,[k]:k==="amount"?num(e.target.value):e.target.value})});
+  const v=e.target.value,t=today();let patch;
+  if(k==="amount")patch={amount:num(v)};
+  else if(k==="wday")patch={anchor:ymd(addDays(t,-((t.getDay()-(+v)+7)%7)))};
+  else if(k==="dom"){const d=Math.min(31,Math.max(1,Math.round(+v)||1));patch={payDom:d}}
+  else if(k==="anchor"){if(!v)return;patch={anchor:v}}
+  else if(k==="freq")patch={freq:v,anchor:i.anchor||S.settings.anchor||DEFAULTS.anchor};
+  else patch={[k]:v};
+  put("income",{...i,...patch});renderIncome()});
 $("#income").addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(!x)return;
   if(x.dataset.sure){remove("income",x.dataset.x);renderIncome()}else{x.dataset.sure=1;x.textContent="Tap again"}});
-$("#addInc").onclick=()=>{put("income",{id:uid(),name:"",freq:"Bi-Weekly",amount:null,order:S.income.length+1});renderIncome();const r=$("#income .inc:last-child input");if(r)r.focus()};
+$("#addInc").onclick=()=>{const t=today();put("income",{id:uid(),name:"",freq:"Bi-Weekly",amount:null,anchor:ymd(addDays(t,-((t.getDay()-5+7)%7))),order:S.income.length+1});renderIncome();const r=$("#income .inc:last-child input");if(r)r.focus()};
 $("#sav").addEventListener("input",e=>putSettings({savings:num(e.target.value)??0}));
-$("#anchor").addEventListener("change",e=>{if(e.target.value)putSettings({anchor:e.target.value})});
 render();
