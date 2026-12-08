@@ -95,7 +95,7 @@ function render(){renderSummary();renderPaycheck();renderBills();
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js";
+import { firebaseConfig } from "./firebase-config.js?v=3";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -116,7 +116,8 @@ async function remove(col,id){
 let setT=null;
 function putSettings(patch){Object.assign(S.settings,patch);render();saveLocal();
   if(mode==="db"){clearTimeout(setT);setT=setTimeout(async()=>{try{await api.setDoc(ref.home(),{settings:{...S.settings}},{merge:true})}catch(e){fail(e)}},500)}}
-function fail(e){$("#status").textContent=/permission/i.test(String(e&&(e.code||e.message||e)))?"You don't have permission to change this budget.":"Couldn't save that change. Check your connection and try again."}
+function fail(e,step){const code=String(e&&(e.code||e.message)||e);
+  $("#status").textContent=(/permission/i.test(code)?"Firebase refused access":"Something went wrong")+(step?` while ${step}`:"")+` (${code}). Reload to try again.`;console.error(step||"",e)}
 async function loadAll(data){
   if(!data||!Array.isArray(data.bills))throw new Error("That file isn't a budget backup.");
   for(const b of data.bills)await put("bills",{...b,id:String(b.id||uid())});
@@ -138,7 +139,7 @@ function openBudget(id){
   try{localStorage.setItem("household-budget-active-"+me.uid,id)}catch(e){}
   const got={bills:false,income:false,home:false};
   const ready=k=>{got[k]=true;if(got.bills&&got.income&&got.home){mode="db";where=label()}render();renderAccount();renderShare()};
-  const lost=e=>{if(/permission/i.test(String(e&&e.code))&&active!==me.uid)openBudget(me.uid);else fail(e)};
+  const lost=e=>{if(/permission/i.test(String(e&&e.code))&&active!==me.uid)openBudget(me.uid);else fail(e,"loading the budget")};
   subs.bills=api.onSnapshot(ref.col("bills"),s=>{S.bills=s.docs.map(d=>({id:d.id,...d.data()}));ready("bills")},lost);
   subs.income=api.onSnapshot(ref.col("income"),s=>{S.income=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready("income")},lost);
   subs.home=api.onSnapshot(ref.home(),s=>{if(!s.exists()){if(active!==me.uid)return openBudget(me.uid)}
@@ -155,10 +156,10 @@ async function signedIn(u){
   try{const snap=await api.getDoc(own);
     if(!snap.exists())await api.setDoc(own,{name:`${String(me.name).split(" ")[0]}'s budget`,owner:me.uid,members:[me.uid],invited:[],
       people:{[me.uid]:{email:me.email,name:me.name}},settings:{...DEFAULTS},created:api.serverTimestamp()})}
-  catch(e){return useLocal("Couldn't reach your saved budget, so this is the copy saved in this browser. Reload to try again.")}
+  catch(e){console.error(e);return useLocal(`Couldn't open your saved budget (${e.code||e.message}), so this is the copy saved in this browser.`)}
   subs.list=api.onSnapshot(api.query(api.collection(fs,"budgets"),api.where("members","array-contains",me.uid)),s=>{
     budgets=s.docs.map(d=>({id:d.id,...d.data()}));
-    if(!active||!budgets.find(b=>b.id===active))pickDefault();renderAccount()},fail);
+    if(!active||!budgets.find(b=>b.id===active))pickDefault();renderAccount()},e=>fail(e,"listing your budgets"));
   if(me.email&&u.emailVerified)subs.inv=api.onSnapshot(api.query(api.collection(fs,"budgets"),api.where("invited","array-contains",me.email)),s=>{
     invites=s.docs.map(d=>({id:d.id,...d.data()}));renderAccount()},()=>{})}
 
