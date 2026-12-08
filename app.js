@@ -21,7 +21,7 @@ const PER_YEAR={Weekly:52,"Bi-Weekly":26,Monthly:12,Quarterly:4,Yearly:1};
 const monthly=(f,a)=>(+a||0)*(PER_YEAR[f]||0)/12;
 const num=v=>v===""||v==null||isNaN(+v)?null:+v;
 
-let S={bills:[],income:[],plan:[],settings:{...DEFAULTS}};
+let S={bills:[],income:[],plan:[],goals:[],debts:[],settings:{...DEFAULTS}};
 let mode="loading",where="";
 const got={bills:false,income:false,settings:false};
 
@@ -117,13 +117,13 @@ function renderPaycheck(){
   for(let d=start;d<=end;d=addDays(d,1)){
     const ev=evs.get(+d),bills=billsOn(d),pay=!!ev,out=d.getMonth()!==calM.getMonth();
     const tot=bills.reduce((s,b)=>s+(+b.amount||0),0);
-    h+=`<div class="cell${out?" out":""}${pay?" pay":""}${sameDay(d,t)?" today":""}" aria-label="${esc(fmtD(d,{weekday:"long",month:"long",day:"numeric"}))}${pay?", payday for "+esc(who(ev)):""}${bills.length?`, ${bills.length} bill${bills.length>1?"s":""}`:""}"><span class="n">${d.getDate()}</span>${pay?`<span class="pd">Payday · ${esc(who(ev))}</span>`:""}${bills.map(b=>`<button class="chip" data-e="${esc(b.id)}">${esc(b.name)}<span class="num">${b.amount==null?"no amount":esc($$(b.amount))}</span></button>`).join("")}${tot?`<div class="tot num">${esc(shortMoney(tot))}</div>`:""}</div>`}
+    h+=`<div class="cell${out?" out":""}${pay?" pay":""}${sameDay(d,t)?" today":""}" aria-label="${esc(fmtD(d,{weekday:"long",month:"long",day:"numeric"}))}${pay?", payday for "+esc(who(ev)):""}${bills.length?`, ${bills.length} bill${bills.length>1?"s":""}`:""}"><span class="n">${d.getDate()}</span>${pay?`<span class="pd">Payday · ${esc(who(ev))}</span>`:""}${bills.map(b=>`<div class="chip${isPaid(b,d)?" paid":""}">${paidBtn(b,d)}<button type="button" class="cn" data-e="${esc(b.id)}">${esc(b.name)}<span class="num">${b.amount==null?"no amount":esc($$(b.amount))}</span></button></div>`).join("")}${tot?`<div class="tot num">${esc(shortMoney(tot))}</div>`:""}</div>`}
   $("#cal").innerHTML=h;
   // phone agenda: the month's paydays and bills, by date
   let ag="";
   for(let d=new Date(calM);d<=lastDay;d=addDays(d,1)){
-    const ev=evs.get(+d);if(ev)ag+=`<div><span class="d">${esc(fmtD(d))}</span><b class="w">Payday · ${esc(who(ev))}</b><span class="a num">${esc($$(ev.total))}</span></div>`;
-    for(const b of billsOn(d))ag+=`<div><span class="d">${esc(fmtD(d))}</span><span class="w">${esc(b.name)}</span><span class="a num">${b.amount==null?"—":esc($$(b.amount))}</span></div>`}
+    const ev=evs.get(+d);if(ev)ag+=`<div><span class="d">${esc(fmtD(d))}</span><b class="w">Payday · ${esc(who(ev))}</b><span class="a num">${esc($$(ev.total))}</span><span class="ckS"></span></div>`;
+    for(const b of billsOn(d))ag+=`<div class="${isPaid(b,d)?"paid":""}"><span class="d">${esc(fmtD(d))}</span><span class="w">${esc(b.name)}</span><span class="a num">${b.amount==null?"—":esc($$(b.amount))}</span>${paidBtn(b,d)}</div>`}
   $("#agenda").innerHTML=ag||`<div><span class="mute">No bills this month.</span></div>`;
   $("#checkAmt").textContent=S.income.length?"Paydays: "+S.income.map(i=>`${i.name||"Income"} ${scheduleText(i)}`).join(" · "):"";}
 
@@ -199,16 +199,132 @@ function renderPlan(){
     <label>As<select data-k="unit"><option value="$"${p.unit!=="%"?" selected":""}>$ a month</option><option value="%"${p.unit==="%"?" selected":""}>% of extra</option></select></label>
     <span class="pv"><b class="num">${esc($$(p.value))}</b><span class="mute">a month</span></span><button class="lnk" data-xp="${esc(p.id)}">Remove</button></div>`).join("")
     ||`<div class="empty"><p>Nothing planned yet. Add lines like Savings, each person's spending money, or a trip fund.</p>${legacy?`<button class="btn solid" data-act="legacySav">Add my ${esc($$(+S.settings.savings))} savings</button>`:""}</div>`}
-function render(){renderSummary();renderPlan();renderPaycheck();renderBills();
+function render(){renderSummary();renderUpcoming();renderPlan();renderProjection();renderPaycheck();renderBills();renderGoals();renderDebts();
   renderIncome();
   $("#status").textContent=mode==="loading"?"Loading your bills…":where}
+
+/* ---------- paid bills: each charge date can be marked paid; stored on the bill as paid: ["YYYY-MM-DD", …] ---------- */
+const isPaid=(b,d)=>Array.isArray(b.paid)&&b.paid.includes(ymd(d));
+function togglePaid(id,key){const b=S.bills.find(x=>x.id===id);if(!b||!isYMD(key))return;const cut=ymd(addDays(today(),-400));
+  let p=(Array.isArray(b.paid)?b.paid:[]).filter(x=>isYMD(x)&&x>=cut);p=p.includes(key)?p.filter(x=>x!==key):[...p,key];put("bills",{...b,paid:p})}
+function occurrences(from,to){const out=[];for(const b of S.bills)for(const d of billDates(b,from,to))out.push({b,d});
+  return out.sort((x,y)=>x.d-y.d||String(x.b.name).localeCompare(String(y.b.name)))}
+const paidBtn=(b,d)=>{const p=isPaid(b,d);return `<button type="button" class="ck" data-paid="${esc(b.id)}|${ymd(d)}" aria-pressed="${p}" aria-label="${p?"Paid. Mark not paid":"Mark paid"}: ${esc(b.name)}, ${esc(fmtD(d))}" title="${p?"Paid · click to undo":"Mark paid"}"></button>`};
+const dayLabel=d=>{const n=diff(d,today());return n===0?"Today":n===1?"Tomorrow":fmtD(d)};
+
+/* ---------- coming up: next 7 days ---------- */
+function renderUpcoming(){
+  const t=today(),end=addDays(t,7),mStart=new Date(t.getFullYear(),t.getMonth(),1),mEnd=new Date(t.getFullYear(),t.getMonth()+1,0);
+  const items=[...occurrences(t,end).map(o=>({d:o.d,o})),...payEvents(t,end).map(e=>({d:e.date,e}))].sort((a,b)=>a.d-b.d||(a.e?-1:1));
+  const month=occurrences(mStart,mEnd),sum=a=>a.reduce((s,o)=>s+(+o.b.amount||0),0);
+  const paid=month.filter(o=>isPaid(o.b,o.d)),due=month.filter(o=>!isPaid(o.b,o.d)),late=due.filter(o=>o.d<t);
+  $("#upMonth").innerHTML=`<b class="num">${esc($$(sum(due)))}</b> still due in ${esc(t.toLocaleDateString("en-US",{month:"long"}))} · <span class="num">${esc($$(sum(paid)))}</span> marked paid`;
+  $("#upList").innerHTML=items.map(it=>it.e
+    ?`<div class="up pay"><span class="ud">${esc(dayLabel(it.d))}</span><span class="un"><b>Payday</b> · ${esc(who(it.e))}</span><span class="ua num">+${esc($$(it.e.total))}</span><span class="ckS"></span></div>`
+    :`<div class="up${isPaid(it.o.b,it.d)?" paid":""}"><span class="ud">${esc(dayLabel(it.d))}</span><span class="un">${esc(it.o.b.name)}</span><span class="ua num">${it.o.b.amount==null?"—":esc($$(it.o.b.amount))}</span>${paidBtn(it.o.b,it.d)}</div>`).join("")
+    ||`<p class="mute" style="margin:8px 0">Nothing due in the next 7 days.</p>`;
+  $("#upLate").innerHTML=late.length?`<details><summary>${late.length} earlier bill${late.length>1?"s":""} this month not marked paid</summary>${late.map(o=>`<div class="up"><span class="ud">${esc(fmtD(o.d))}</span><span class="un">${esc(o.b.name)}</span><span class="ua num">${o.b.amount==null?"—":esc($$(o.b.amount))}</span>${paidBtn(o.b,o.d)}</div>`).join("")}</details>`:""}
+
+/* ---------- projection: what the account will hold on a date ---------- */
+function projection(to){const bal=num(S.settings.balance);if(bal==null)return null;
+  const start=isYMD(S.settings.balanceAsOf)?parseYMD(S.settings.balanceAsOf):today();
+  if(to>addDays(start,1100))to=addDays(start,1100);
+  const from=addDays(start,1),occ=to>=from?occurrences(from,to).filter(o=>!isPaid(o.b,o.d)):[],pays=to>=from?payEvents(from,to):[];
+  const perDay=totals().planned/(365.25/12),by=new Map(),add=(d,v)=>by.set(+d,(by.get(+d)||0)+v);
+  for(const o of occ)add(o.d,-(+o.b.amount||0));for(const e of pays)add(e.date,e.total);
+  let v=bal,w=bal,low={v:bal,d:start};const pts=[{d:start,v,w}];
+  for(let d=from,i=1;d<=to;d=addDays(d,1),i++){v+=by.get(+d)||0;w=v-perDay*i;pts.push({d,v,w});if(v<low.v)low={v,d}}
+  const undated=S.bills.filter(b=>!b.paused&&(+b.amount||0)>0&&!billDates(b,start,addDays(start,400)).length).length;
+  return{start,to,bal,pts,final:v,withPlan:w,low,out:occ.reduce((s,o)=>s+(+o.b.amount||0),0),inc:pays.reduce((s,e)=>s+e.total,0),undated}}
+function renderProjection(){
+  const st=S.settings,fa=document.activeElement;
+  for(const [id,val] of [["#balAmt",st.balance??""],["#balAsOf",isYMD(st.balanceAsOf)?st.balanceAsOf:""],["#projDate",isYMD(st.projDate)?st.projDate:ymd(addDays(today(),30))]])
+    if(fa!==$(id)&&$(id).value!==String(val))$(id).value=val;
+  const to=parseYMD($("#projDate").value||ymd(addDays(today(),30))),p=projection(to),out=$("#projOut");
+  if(!p){out.innerHTML=`<p class="mute" style="margin:6px 0 0">Enter how much is in your account to see what you'll have on any date.</p>`;return}
+  if(to<=p.start){out.innerHTML=`<p class="mute" style="margin:6px 0 0">Pick a date after ${esc(fmtD(p.start))}, the day your balance is from.</p>`;return}
+  const t=totals();
+  out.innerHTML=`<div class="pjRes">
+    <div><span class="mute">On ${esc(fmtD(p.to))} you'd have</span><b class="pjBig num${p.final<0?" neg":""}">${esc($$(p.final))}</b><span class="mute">+${esc($$(p.inc))} paychecks · −${esc($$(p.out))} bills</span></div>
+    <div><span class="mute">After your plan</span><b class="num${p.withPlan<0?" neg":""}">${esc($$(p.withPlan))}</b><span class="mute">if ${esc($$(t.planned))}/month of planned money leaves the account</span></div>
+    <div><span class="mute">Lowest point</span><b class="num${p.low.v<0?" neg":""}">${esc($$(p.low.v))}</b><span class="mute">on ${esc(fmtD(p.low.d))}${p.low.v<0?" · the account would go negative":""}</span></div></div>
+    <div class="fig pjFig"><svg id="pjSvg" aria-label="Projected balance by day" role="img"></svg></div>
+    <p class="mute" style="font-size:13px;margin:6px 0 0">Counts paychecks and dated bills after ${esc(fmtD(p.start))}, skipping bills marked paid.${p.undated?` ${p.undated} bill${p.undated>1?"s":""} without a charge date aren't included.`:""}</p>`;
+  drawProjection(p)}
+let pjRO=null;
+function drawProjection(p){const s=$("#pjSvg");if(!s)return;
+  const draw=()=>{const W=s.clientWidth||600,H=s.clientHeight||140,pad=6,vals=p.pts.flatMap(x=>[x.v,x.w]),lo=Math.min(0,...vals),hi=Math.max(...vals),span=hi-lo||1;
+    const X=i=>pad+(W-2*pad)*i/Math.max(1,p.pts.length-1),Y=v=>pad+(H-2*pad)*(1-(v-lo)/span);
+    const line=k=>p.pts.map((x,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(x[k]).toFixed(1)}`).join("");
+    const area=`${line("v")}L${X(p.pts.length-1).toFixed(1)},${Y(lo).toFixed(1)}L${X(0).toFixed(1)},${Y(lo).toFixed(1)}Z`;
+    s.setAttribute("viewBox",`0 0 ${W} ${H}`);
+    s.innerHTML=`<path d="${area}" fill="var(--acc)" opacity=".16"/>${lo<0?`<line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--mute)" stroke-dasharray="4 4"/>`:""}<path d="${line("w")}" fill="none" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4"/><path d="${line("v")}" fill="none" stroke="var(--ink)" stroke-width="2"/>`};
+  if(pjRO)pjRO.disconnect();pjRO=new ResizeObserver(draw);pjRO.observe(s);draw()}
+
+/* ---------- savings goals ---------- */
+function goalCalc(g){const target=+g.target||0,saved=+g.saved||0,left=Math.max(0,target-saved),by=isYMD(g.by)?parseYMD(g.by):null,days=by?diff(by,today()):null;
+  const perMonth=left===0?0:days>0?left/(days/(365.25/12)):null;
+  return{target,saved,left,by,days,perMonth,perWeek:perMonth==null?null:perMonth*12/52,pct:target?Math.min(1,saved/target):0}}
+function goalStatus(g){const c=goalCalc(g);
+  if(!c.target)return"Enter how much you want to save.";
+  if(!c.left)return"Goal reached!";
+  if(!c.by)return`${$$(c.left)} to go. Pick a date to see how much to set aside.`;
+  if(c.days<=0)return`${$$(c.left)} to go, and the date has passed.`;
+  return`${$$(c.left)} to go · set aside ${$$(c.perMonth)} a month (about ${$$(c.perWeek)} a week)`}
+function goalPlanBtn(g){const c=goalCalc(g),line=(S.plan||[]).find(p=>p.goal===g.id);
+  if(c.perMonth==null||!c.left)return line?`<span class="mute">In your plan at ${esc($$(+line.amount||0))}/month</span>`:"";
+  const amt=Math.round(c.perMonth*100)/100;
+  if(!line)return`<button type="button" class="btn sm" data-gplan="${esc(g.id)}">Add ${esc($$(amt))}/month to plan</button>`;
+  return Math.abs((+line.amount||0)-amt)<0.01?`<span class="mute">In your plan at ${esc($$(amt))}/month</span>`:`<button type="button" class="btn sm" data-gplan="${esc(g.id)}">Update plan to ${esc($$(amt))}/month</button>`}
+function renderGoals(){const el=$("#goals"),L=S.goals||[],ids=L.map(g=>g.id).join("|");
+  const fill=(row,g)=>{const c=goalCalc(g);row.querySelector(".bar i").style.width=(c.pct*100).toFixed(1)+"%";row.querySelector(".gst").textContent=goalStatus(g);
+    row.querySelector(".gpct").textContent=c.target?Math.round(c.pct*100)+"%":"";row.querySelector(".gact").innerHTML=goalPlanBtn(g);syncInputs(row,{name:g.name,target:g.target??"",by:isYMD(g.by)?g.by:"",saved:g.saved??""})};
+  if(ids&&el.dataset.ids===ids){for(const g of L){const row=el.querySelector(`[data-g="${CSS.escape(g.id)}"]`);if(row)fill(row,g)}return}
+  el.dataset.ids=ids;
+  el.innerHTML=L.map(g=>`<div class="item" data-g="${esc(g.id)}">
+    <div class="flds"><label class="nm">Goal<input data-k="name" placeholder="Vacation, emergency fund…"></label><label>Target ($)<input data-k="target" type="number" min="0" step="0.01" inputmode="decimal"></label><label>By<input data-k="by" type="date"></label><label>Saved so far ($)<input data-k="saved" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
+    <div class="bar"><i></i></div><div class="ifoot"><span class="gst"></span><span class="gpct mute"></span></div>
+    <div class="ifoot"><span class="gact"></span><button class="lnk" data-xg="${esc(g.id)}">Remove</button></div></div>`).join("")||`<p class="mute">No goals yet. Add one to see how much to set aside.</p>`;
+  for(const g of L){const row=el.querySelector(`[data-g="${CSS.escape(g.id)}"]`);if(row)fill(row,g)}}
+
+/* ---------- debt payoff ---------- */
+function debtPlanFor(x){const b=x.bill&&S.bills.find(y=>y.id===x.bill);
+  return b?{pay:b.freq==="Monthly"?(+b.amount||0):monthly(b.freq,b.amount),day:+b.day||null,name:b.name}:{pay:+x.payment||0,day:+x.day||null,name:null}}
+function debtCalc(x){const orig=+x.balance||0,r=(+x.apr||0)/1200,start=isYMD(x.asOf)?parseYMD(x.asOf):today(),t=today(),{pay,day}=debtPlanFor(x),dom=day||start.getDate();
+  let bal=orig,interest=0;
+  for(const _ of scheduleDates("Monthly",start,dom,addDays(start,1),t)){if(bal<=0)break;const i=bal*r;interest+=i;bal=Math.max(0,bal+i-pay)}
+  const now=bal;if(now<=0)return{orig,now:0,pct:1,done:true,interest};
+  if(pay<=now*r+0.005)return{orig,now,pct:orig?Math.max(0,1-now/orig):0,never:true,interest,pay};
+  let n=0,b2=now,int2=0,d=scheduleDates("Monthly",addDays(t,1),dom,addDays(t,1),addDays(t,45))[0];
+  while(b2>0&&n<600){const i=b2*r;int2+=i;b2=b2+i-pay;n++;if(b2>0)d=new Date(d.getFullYear(),d.getMonth()+1,Math.min(dom,dim(new Date(d.getFullYear(),d.getMonth()+1,1))))}
+  return{orig,now,pct:orig?Math.max(0,1-now/orig):0,left:n,payoff:d,interest:interest+int2,pay}}
+function debtStatus(x){const c=debtCalc(x);
+  if(!c.orig)return"Enter how much you owe.";
+  if(c.done)return"Paid off!";
+  if(!c.pay)return`${$$(c.now)} left. Enter a monthly payment to see a payoff date.`;
+  if(c.never)return`${$$(c.now)} left. At ${$$(c.pay)}/month the interest outpaces the payment, so this won't pay off.`;
+  return`${$$(c.now)} left · paid off around ${c.payoff.toLocaleDateString("en-US",{month:"short",year:"numeric"})} (${c.left} more payment${c.left>1?"s":""})${c.interest>0.005?` · about ${$$(c.interest)} in interest`:""}`}
+function renderDebts(){const el=$("#debts"),L=S.debts||[],ids=L.map(x=>x.id).join("|")+"#"+S.bills.map(b=>b.id+(b.name||"")).join(",");
+  const fill=(row,x)=>{const c=debtCalc(x),lk=debtPlanFor(x);row.querySelector(".bar i").style.width=(c.pct*100).toFixed(1)+"%";row.querySelector(".gst").textContent=debtStatus(x);
+    row.querySelector(".gpct").textContent=c.orig?Math.round(c.pct*100)+"% paid":"";
+    for(const k of["payment","day"]){const i=row.querySelector(`[data-k=${k}]`);i.disabled=!!lk.name;if(lk.name)i.value=k==="payment"?(lk.pay?lk.pay.toFixed(2):""):(lk.day||"")}
+    syncInputs(row,{name:x.name,balance:x.balance??"",asOf:isYMD(x.asOf)?x.asOf:"",apr:x.apr??"",bill:x.bill||"",...(lk.name?{}:{payment:x.payment??"",day:x.day??""})})};
+  if(L.length&&el.dataset.ids===ids){for(const x of L){const row=el.querySelector(`[data-d="${CSS.escape(x.id)}"]`);if(row)fill(row,x)}return}
+  el.dataset.ids=ids;
+  const opts=`<option value="">Not linked</option>`+S.bills.filter(b=>b.name).map(b=>`<option value="${esc(b.id)}">${esc(b.name)}</option>`).join("");
+  el.innerHTML=L.map(x=>`<div class="item" data-d="${esc(x.id)}">
+    <div class="flds"><label class="nm">Debt<input data-k="name" placeholder="Car loan, credit card…"></label><label>Owed ($)<input data-k="balance" type="number" min="0" step="0.01" inputmode="decimal"></label><label>As of<input data-k="asOf" type="date"></label>
+    <label>Paid by bill<select data-k="bill">${opts}</select></label><label>Monthly payment ($)<input data-k="payment" type="number" min="0" step="0.01" inputmode="decimal"></label><label>Payment day<input data-k="day" type="number" min="1" max="31" inputmode="numeric"></label><label>Interest (APR %)<input data-k="apr" type="number" min="0" step="0.01" inputmode="decimal" placeholder="optional"></label></div>
+    <div class="bar"><i></i></div><div class="ifoot"><span class="gst"></span><span class="gpct mute"></span></div>
+    <div class="ifoot"><span class="mute" style="font-size:13px">Updates on each payment day until it's paid off.</span><button class="lnk" data-xd="${esc(x.id)}">Remove</button></div></div>`).join("")||`<p class="mute">No debts yet. Add one to track its payoff.</p>`;
+  for(const x of L){const row=el.querySelector(`[data-d="${CSS.escape(x.id)}"]`);if(row)fill(row,x)}}
 
 /* ---------- storage ----------
    Signed out: the budget is saved in this browser only.
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=15";
+import { firebaseConfig } from "./firebase-config.js?v=16";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -237,11 +353,12 @@ async function loadAll(data){
   if(!S.income.length&&Array.isArray(data.income))for(const i of data.income)await put("income",{...i,id:String(i.id||uid())});
   if(!(S.plan||[]).length){const pl=Array.isArray(data.plan)?data.plan:(+(data.settings||{}).savings>0?[{id:"savings",name:"Savings",amount:+data.settings.savings,unit:"$",color:"#30a46c",order:1}]:[]);
     for(const p of pl)await put("plan",{...p,id:String(p.id||uid())})}
+  for(const c of["goals","debts"])if(!(S[c]||[]).length&&Array.isArray(data[c]))for(const x of data[c])await put(c,{...x,id:String(x.id||uid())});
   if(data.settings){const st={...data.settings};delete st.savings;Object.assign(S.settings,DEFAULTS,st);render();saveLocal();
     if(mode==="db")try{await api.setDoc(ref.home(),{settings:{...S.settings}},{merge:true})}catch(e){fail(e,"restoring settings")}}}
 function stop(...keys){for(const k of keys.length?keys:Object.keys(subs)){if(subs[k])subs[k]();delete subs[k]}}
 function useLocal(note){stop();me=null;active=null;meta=null;budgets=[];invites=[];mode="local";
-  S=readLocal()||{bills:[],income:[],plan:[],settings:{...DEFAULTS}};if(!S.plan)S.plan=[];
+  S=readLocal()||{bills:[],income:[],plan:[],settings:{...DEFAULTS}};for(const k of["plan","goals","debts"])if(!Array.isArray(S[k]))S[k]=[];
   where=note||"Saved in this browser only. Sign in to sync across devices and share.";renderAccount();render()}
 
 /* which budget is open, and its label */
@@ -251,12 +368,13 @@ function label(){if(!meta)return"Loading your bills…";
   return active===me.uid?(o.length?`Your budget · shared with ${o.join(", ")}`:"Your budget · synced to your Google account")
     :`${meta.name||"Shared budget"} · shared with you by ${(meta.people&&meta.people[meta.owner]||{}).email||"its owner"}`}
 function openBudget(id){
-  stop("bills","income","plan","home");active=id;meta=null;mode="loading";S={bills:[],income:[],plan:[],settings:{...DEFAULTS}};render();
+  stop("bills","income","plan","goals","debts","home");active=id;meta=null;mode="loading";S={bills:[],income:[],plan:[],goals:[],debts:[],settings:{...DEFAULTS}};render();
   try{localStorage.setItem("household-budget-active-"+me.uid,id)}catch(e){}
-  const got={bills:false,income:false,plan:false,home:false};
-  const ready=k=>{got[k]=true;if(got.bills&&got.income&&got.plan&&got.home){mode="db";where=label()}render();renderAccount();renderShare()};
+  const got={bills:false,income:false,plan:false,goals:false,debts:false,home:false};
+  const ready=k=>{got[k]=true;if(Object.values(got).every(Boolean)){mode="db";where=label()}render();renderAccount();renderShare()};
   const lost=e=>{if(/permission/i.test(String(e&&e.code))&&active!==me.uid)openBudget(me.uid);else fail(e,"loading the budget")};
   subs.bills=api.onSnapshot(ref.col("bills"),s=>{S.bills=s.docs.map(d=>({id:d.id,...d.data()}));ready("bills")},lost);
+  for(const c of["goals","debts"])subs[c]=api.onSnapshot(ref.col(c),s=>{S[c]=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready(c)},lost);
   subs.plan=api.onSnapshot(ref.col("plan"),s=>{S.plan=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready("plan")},lost);
   subs.income=api.onSnapshot(ref.col("income"),s=>{S.income=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready("income")},lost);
   subs.home=api.onSnapshot(ref.home(),s=>{if(!s.exists()){if(active!==me.uid)return openBudget(me.uid)}
@@ -351,6 +469,29 @@ $("#plan").addEventListener("click",e=>{const x=e.target.closest("[data-xp]"),l=
 $("#chartSeg").addEventListener("click",e=>{const b=e.target.closest("[data-chart]");if(!b)return;chartMode=b.dataset.chart;
   try{localStorage.setItem("household-budget-chart",chartMode)}catch(err){}renderSummary()});
 
+/* ---------- paid, projection, goals, debts: events ---------- */
+document.addEventListener("click",e=>{const b=e.target.closest("[data-paid]");if(!b)return;const[id,key]=b.dataset.paid.split("|");togglePaid(id,key)});
+$("#balAmt").addEventListener("change",e=>putSettings({balance:num(e.target.value),balanceAsOf:isYMD($("#balAsOf").value)?$("#balAsOf").value:ymd(today())}));
+$("#balAsOf").addEventListener("change",e=>{if(isYMD(e.target.value))putSettings({balanceAsOf:e.target.value})});
+$("#projDate").addEventListener("change",e=>{if(isYMD(e.target.value))putSettings({projDate:e.target.value})});
+for(const[k,lbl]of[[30,"30 days"],[90,"3 months"],[182,"6 months"],[365,"1 year"]])$("#projQuick").insertAdjacentHTML("beforeend",`<button type="button" class="lnk" data-days="${k}">${lbl}</button>`);
+$("#projQuick").addEventListener("click",e=>{const b=e.target.closest("[data-days]");if(!b)return;const v=ymd(addDays(today(),+b.dataset.days));$("#projDate").value=v;putSettings({projDate:v})});
+function rowEdit(col,attr){return e=>{const row=e.target.closest(`[${attr}]`),k=e.target.dataset.k;if(!row||!k)return;
+  const x=(S[col]||[]).find(y=>y.id===row.getAttribute(attr));if(!x)return;const v=e.target.value;
+  const numeric=["target","saved","balance","payment","apr","day"].includes(k);
+  put(col,{...x,[k]:numeric?num(v):(k==="by"||k==="asOf")?(isYMD(v)?v:null):v})}}
+$("#goals").addEventListener("change",rowEdit("goals","data-g"));
+$("#debts").addEventListener("change",rowEdit("debts","data-d"));
+$("#addGoal").onclick=()=>{put("goals",{id:uid(),name:"",target:null,by:null,saved:null,order:(S.goals||[]).length+1});const r=$("#goals .item:last-child input");if(r)r.focus()};
+$("#addDebt").onclick=()=>{put("debts",{id:uid(),name:"",balance:null,asOf:ymd(today()),payment:null,day:null,apr:null,bill:"",order:(S.debts||[]).length+1});const r=$("#debts .item:last-child input");if(r)r.focus()};
+function twice(btn,fn){if(btn.dataset.sure)fn();else{btn.dataset.sure=1;btn.textContent="Tap again"}}
+$("#goals").addEventListener("click",e=>{const x=e.target.closest("[data-xg]"),p=e.target.closest("[data-gplan]");
+  if(x)twice(x,()=>remove("goals",x.dataset.xg));
+  if(p){const g=(S.goals||[]).find(y=>y.id===p.dataset.gplan);if(!g)return;const c=goalCalc(g),amt=Math.round(c.perMonth*100)/100,line=(S.plan||[]).find(l=>l.goal===g.id);
+    if(line)put("plan",{...line,amount:amt,unit:"$",name:line.name||g.name||"Savings goal"});
+    else put("plan",{id:uid(),name:g.name||"Savings goal",amount:amt,unit:"$",color:randomUnused(),goal:g.id,order:(S.plan||[]).length+1})}});
+$("#debts").addEventListener("click",e=>{const x=e.target.closest("[data-xd]");if(x)twice(x,()=>remove("debts",x.dataset.xd))});
+
 /* ---------- plan color picker ---------- */
 let popFor=null;
 function closeColorPop(){$("#colorPop").hidden=true;const b=popFor&&document.querySelector(`[data-col="${CSS.escape(popFor)}"]`);popFor=null;if(b)b.focus()}
@@ -396,7 +537,7 @@ mq.addEventListener("change",paintTheme);paintTheme();
 
 /* ---------- backup ---------- */
 function exportJSON(){
-  const data={app:"household-budget",version:1,exported:new Date().toISOString(),settings:S.settings,income:S.income,plan:S.plan||[],bills:S.bills};
+  const data={app:"household-budget",version:1,exported:new Date().toISOString(),settings:S.settings,income:S.income,plan:S.plan||[],goals:S.goals||[],debts:S.debts||[],bills:S.bills};
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));
   a.download=`budget-backup-${ymd(today())}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 $("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
@@ -441,7 +582,7 @@ function goMonth(m){calM=m;renderPaycheck()}
 $("#calPrev").onclick=()=>goMonth(new Date(calM.getFullYear(),calM.getMonth()-1,1));
 $("#calNext").onclick=()=>goMonth(new Date(calM.getFullYear(),calM.getMonth()+1,1));
 $("#calToday").onclick=()=>{const t=today();goMonth(new Date(t.getFullYear(),t.getMonth(),1))};
-document.querySelector(".paycheck").addEventListener("click",e=>{const c=e.target.closest(".chip[data-e]");
+document.querySelector(".paycheck").addEventListener("click",e=>{const c=e.target.closest(".cn[data-e]");
   if(c){const b=S.bills.find(x=>x.id===c.dataset.e);if(b)openBill(b)}});
 $("#income").addEventListener("change",e=>{const row=e.target.closest("[data-i]"),k=e.target.dataset.k;if(!row||!k)return;
   const i=S.income.find(x=>x.id===row.dataset.i);if(!i)return;

@@ -101,6 +101,37 @@ dialog form#shareForm{padding:0}
 <h1>Household Budget</h1></header>
 <div class="wrap" id="invites" style="padding:0 max(5vw,16px)" aria-live="polite"></div>
 <main>
+<style>
+/* coming up, paid checks, projection, goals, debts */
+.ck{flex:0 0 auto;width:20px;height:20px;margin:0;padding:0;border:1.5px solid color-mix(in srgb,var(--ink) 55%,transparent);border-radius:5px;background:var(--bg);cursor:pointer;position:relative}
+.ck::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid var(--bg);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);opacity:0}
+.ck[aria-pressed=true]{background:var(--ink);border-color:var(--ink)}.ck[aria-pressed=true]::after{opacity:1}
+.ck:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.chip{display:flex;align-items:flex-start;gap:6px}.chip .ck{width:16px;height:16px;margin-top:1px;border-radius:4px}.chip .ck::after{left:4px;top:0;width:4px;height:9px;border-width:0 2px 2px 0}
+.cn{flex:1 1 auto;min-width:0;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;cursor:pointer;overflow-wrap:break-word}
+.chip.paid{opacity:.55}.chip.paid .cn,.agenda .paid .w,.agenda .paid .a{text-decoration:line-through}
+.agenda>div{align-items:center}
+.uphead{display:flex;justify-content:space-between;align-items:baseline;gap:6px 16px;flex-wrap:wrap}.uphead h2{font-size:clamp(22px,2.6vw,28px)}
+#upMonth{font-size:15px}
+.up{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.up .ud{flex:0 0 6.8em;color:var(--mute);white-space:nowrap;font-size:15px}.up .un{flex:1 1 auto;min-width:0}.up .ua{white-space:nowrap}.up .ckS,.agenda .ckS{flex:0 0 20px;width:20px}
+.up.pay .ua{color:light-dark(#1e7a3f,#7ee2a1);font-weight:600}.up.paid .un,.up.paid .ua{text-decoration:line-through;color:var(--mute)}
+#upLate details{margin-top:10px;font-size:15px}#upLate summary{cursor:pointer;color:var(--mute);min-height:32px}
+.proj{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
+.proj h3{margin:0;font-size:20px;font-weight:500}
+.pjIn{display:flex;flex-wrap:wrap;gap:0 12px;align-items:flex-end}.pjIn>label{flex:1 1 170px}
+#projQuick{display:flex;flex-wrap:wrap;gap:0 4px;margin-top:4px;font-size:14px}#projQuick .lnk{min-height:32px}
+.pjRes{display:flex;flex-wrap:wrap;gap:14px 28px;margin-top:16px}.pjRes>div{flex:1 1 180px;display:flex;flex-direction:column;gap:2px}
+.pjRes>div>span{font-size:13px}.pjRes b{font-size:22px;font-weight:600}.pjRes b.pjBig{font-size:clamp(28px,3.4vw,36px)}
+.fig.pjFig{height:150px;min-height:0;margin-top:12px}
+.item{padding:6px 0 16px;border-bottom:1px solid var(--line)}
+.flds{display:flex;flex-wrap:wrap;gap:0 12px}.flds>label{flex:1 1 140px}.flds>label.nm{flex:2 1 200px}
+.flds input:disabled{opacity:.7}
+.bar{height:10px;margin-top:14px;border-radius:5px;background:color-mix(in srgb,var(--ink) 10%,var(--bg));overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);border-radius:5px;transition:width .4s ease}
+.ifoot{display:flex;justify-content:space-between;align-items:center;gap:6px 12px;flex-wrap:wrap;margin-top:8px;font-size:15px}
+.btn.sm{min-height:38px;padding:0 14px;font-size:14px}
+.s-up{order:2}.s-plan{order:3}.s-goals{order:4}.s-cal{order:5}.s-bills{order:6}.s-debts{order:7}.s-set{order:8}
+</style>
 <div class="colL">
 <section class="s-sum band wrap hero" aria-label="Monthly summary">
   <div>
@@ -141,6 +172,19 @@ dialog form#shareForm{padding:0}
   <p class="mute" style="margin:6px 0 4px">Decide where the money left after bills goes. Use a dollar amount or a percent of the extra.</p>
   <div id="plan"></div>
   <button class="btn" id="addPlan" style="margin-top:14px">Add a line</button>
+  <div class="proj" aria-label="Account projection">
+    <h3>How much will I have?</h3>
+    <p class="mute" style="margin:4px 0 0;font-size:14px">Enter what's in your account, then pick a date.</p>
+    <div class="pjIn"><label>In your account now ($)<input id="balAmt" type="number" step="0.01" inputmode="decimal" placeholder="0.00"></label><label>As of<input id="balAsOf" type="date"></label><label>Show me<input id="projDate" type="date"></label></div>
+    <div id="projQuick"></div>
+    <div id="projOut"></div>
+  </div>
+</section>
+<section class="band wrap s-goals" aria-label="Savings goals">
+  <h2>Savings goals</h2>
+  <p class="mute" style="margin:6px 0 4px">Say how much you want by when, and see how much to set aside.</p>
+  <div id="goals"></div>
+  <button class="btn" id="addGoal" style="margin-top:14px">Add a goal</button>
 </section>
 <style>
 .settings{background:var(--plane)}
@@ -165,6 +209,11 @@ label input{display:block;width:100%;margin-top:4px;font-weight:400}
 </section>
 </div>
 <div class="colR">
+<section class="band wrap s-up" aria-label="Coming up">
+  <div class="uphead"><h2>Coming up</h2><div id="upMonth"></div></div>
+  <p class="mute" style="margin:4px 0 6px;font-size:14px">The next 7 days. Tick a bill once it's paid; it's crossed out here and on the calendar.</p>
+  <div id="upList"></div><div id="upLate"></div>
+</section>
 <style>
 .paycheck{background:var(--plane)}
 .ph{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
@@ -231,6 +280,12 @@ tr.missing td.amt{background:var(--warn)}
   </div>
   <div id="bills"></div>
 </section>
+<section class="band wrap s-debts" aria-label="Debt payoff">
+  <h2>Debt payoff</h2>
+  <p class="mute" style="margin:6px 0 4px">Enter what you owe and what you pay each month. The balance counts down on each payment day until it's paid off.</p>
+  <div id="debts"></div>
+  <button class="btn" id="addDebt" style="margin-top:14px">Add a debt</button>
+</section>
 </div>
 <style>
 dialog{border:1.5px solid var(--ink);border-radius:2px;padding:0;width:min(520px,94vw);background:var(--bg);color:var(--ink)}
@@ -274,6 +329,6 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 </form></dialog>
 
 
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body>
 </html>

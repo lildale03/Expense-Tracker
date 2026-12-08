@@ -6,6 +6,11 @@ A simple, free budget planner for one person or a whole household. Add your inco
 
 - **Monthly summary:** income, bills and extra money, with a bar showing where the month's money goes
 - **Plan your extra money:** split what's left after bills however you like, by dollar amount or percent
+- **How much will I have?** Enter your account balance, pick a date, and see what you'll have then, including the lowest point along the way
+- **Coming up:** the next 7 days of bills and paydays, plus what's still due this month
+- **Mark bills paid:** tick a bill and it's crossed out in Coming up and on the calendar
+- **Savings goals:** say how much you want by when, and see how much to set aside
+- **Debt payoff:** track each debt's balance as it counts down to a payoff date
 - **Bill calendar:** a month view of every bill and payday
 - **Separate pay schedules:** each person can be paid weekly, bi-weekly or monthly on their own days
 - **Any bill schedule:** weekly, bi-weekly, monthly, quarterly or yearly, all converted to a monthly cost
@@ -77,6 +82,15 @@ Notes appear under the totals when something needs a look: paused bills, active 
 
 ---
 
+## Coming up
+
+A short list of the next 7 days: each bill with its amount, and each payday with who gets paid. The header shows how much is **still due** this month and how much is **marked paid**.
+
+- Tick the box next to a bill once it's paid. It's crossed out here and on the calendar, and leaves the "still due" total. Tick it again to undo.
+- If earlier bills this month haven't been ticked, a line underneath lists them so you can check them off.
+
+---
+
 ## Plan your extra money
 
 Under the summary, decide where the extra goes. Use **Add a line** for each thing, such as Savings, each person's spending money, or a trip fund.
@@ -89,6 +103,21 @@ Under the summary, decide where the extra goes. Use **Add a line** for each thin
 
 Plans are saved, shared and backed up with the rest of the budget.
 
+### How much will I have?
+
+At the bottom of the plan section:
+
+1. Enter **what's in your account now** and the date that balance is from (**As of**).
+2. Pick a date under **Show me**, or click a shortcut: 30 days, 3 months, 6 months, 1 year.
+
+You'll see:
+- **What you'd have** on that date: your balance plus every paycheck, minus every bill charged in between.
+- **After your plan:** the same, minus your planned money for that stretch of time, assuming it leaves the account.
+- **Lowest point:** the smallest balance along the way and its date. It turns red if the account would go negative.
+- A small chart of the balance day by day. The dashed line is after your plan.
+
+Bills marked paid aren't subtracted again. Bills without a charge day or date can't be placed on a day, so they're left out (the note under the chart says how many). Update your balance now and then to keep the projection accurate.
+
 ---
 
 ## Bill calendar
@@ -97,7 +126,7 @@ The calendar shows the whole month. Each bill appears on the day it's charged, a
 
 - Use **‹ Prev** and **Next ›** to change months, and **Today** to come back. Today's date is circled.
 - Under the month name you'll see each person's pay schedule, such as "Dakota every Friday · Alex every other Friday".
-- Click a bill on the calendar to edit it.
+- Click a bill on the calendar to edit it, or tick its box to mark it paid.
 
 On a phone, each day shows the total due that day, and a list underneath gives every payday and bill in date order.
 
@@ -137,6 +166,27 @@ Bills appear on every date they're charged, including weekly, bi-weekly, quarter
 | Yearly | amount ÷ 12 |
 
 Income is converted the same way.
+
+---
+
+## Savings goals
+
+Add a goal with what you want (**Target**), when (**By**), and how much you've **saved so far**. Each goal shows:
+- a progress bar and percentage
+- how much is left, and how much to set aside **per month** (and about per week) to get there on time
+
+Click **Add to plan** to put that monthly amount into your plan as its own line. If the numbers change later, the button offers to update it. Update **Saved so far** as you go.
+
+---
+
+## Debt payoff
+
+Add a debt with:
+- **Owed:** the balance on the **As of** date
+- **Monthly payment** and **Payment day**, or link it to one of your bills under **Paid by bill** to use that bill's amount and day
+- **Interest (APR %):** optional. Leave it blank for a 0% balance.
+
+The balance counts down by itself on each payment day, with interest added if you entered an APR. Each debt shows what's left, a progress bar, the month it will be paid off, how many payments remain, and the total interest. If the payment doesn't cover the interest, it tells you. To correct the balance, enter a new **Owed** amount with today's date.
 
 ---
 
