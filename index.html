@@ -157,7 +157,7 @@ dialog form#shareForm{padding:0}
    <div class="seg" role="group" aria-label="Change month"><button id="calPrev" aria-label="Previous month">‹ Prev</button><button id="calToday">Today</button><button id="calNext" aria-label="Next month">Next ›</button></div></div>
   <div class="cal" id="cal"></div>
   <div class="agenda" id="agenda"></div>
-  <p class="mute" style="font-size:14px;margin:14px 0 0">Click a bill to edit it. Only monthly bills with a charge day appear on the calendar; quarterly, yearly and bi-weekly bills still count in the monthly totals.</p>
+  <p class="mute" style="font-size:14px;margin:14px 0 0">Click a bill to edit it. Bills appear on every date they're charged. A bill with no charge day or date still counts in the monthly totals but isn't shown here.</p>
  </div>
 </section>
 
@@ -252,7 +252,7 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
   <div class="row2"><label>Category<input name="category" list="cats"></label>
    <label>Frequency<select name="freq"><option>Monthly</option><option>Bi-Weekly</option><option>Weekly</option><option>Quarterly</option><option>Yearly</option></select></label></div>
   <div class="row2"><label>Amount ($)<input name="amount" type="number" step="0.01" min="0" inputmode="decimal"></label>
-   <label>Charge day (1–31)<input name="day" type="number" min="1" max="31" inputmode="numeric"></label></div>
+   <label id="dayWrap">Charge day (1–31)<input name="day" type="number" min="1" max="31" inputmode="numeric"></label><label id="dateWrap" hidden><span id="dateLbl">Charge date</span><input name="date" type="date"></label></div>
   <label>Notes<input name="notes"></label>
   <label class="chk"><input type="checkbox" name="paused"> Paused (keep it, don't count it)</label>
   <datalist id="cats"></datalist>
@@ -261,6 +261,6 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 </form></dialog>
 
 
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

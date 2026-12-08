@@ -101,7 +101,7 @@ The calendar shows the whole month. Each bill appears on the day it's charged, a
 
 On a phone, each day shows the total due that day, and a list underneath gives every payday and bill in date order.
 
-Only monthly bills with a charge day appear on the calendar. Quarterly, yearly and bi-weekly bills still count in the monthly totals.
+Bills appear on every date they're charged, including weekly, bi-weekly, quarterly and yearly bills that have a charge date. A bill without a charge day or date still counts in the monthly totals but isn't shown on the calendar.
 
 ---
 
@@ -113,12 +113,14 @@ Only monthly bills with a charge day appear on the calendar. Quarterly, yearly a
 | Category | Any label, such as Utilities, Debt or Subscriptions |
 | Frequency | Weekly, Bi-Weekly, Monthly, Quarterly or Yearly |
 | Amount | What you pay each time, not per month |
-| Charge day | Day of the month it's charged, from 1 to 31. In shorter months, a later day falls on the month's last day. |
+| Charge day *(monthly bills)* | Day of the month it's charged, from 1 to 31. In shorter months, a later day falls on the month's last day. |
+| Charge date *(all other bills)* | One date the bill is charged. It repeats from there: every week, every 2 weeks, every 3 months or every year. For example, a yearly bill dated March 14 shows up every March 14. |
 | Notes | Optional |
 
 - **Search** finds bills by name, category or notes.
-- **Sort** with the Sort menu: by charge day, name, amount, monthly cost (highest or lowest first), category or frequency. On a larger screen you can also click a column heading to sort by it, and click it again to flip the order.
+- **Sort** with the Sort menu: by next charge (soonest first), name, amount, monthly cost (highest or lowest first), category or frequency. On a larger screen you can also click a column heading to sort by it, and click it again to flip the order.
 - **Group by category** splits the list into a section per category. Each section shows how many bills it has and their monthly total. Bills with no category go under "Uncategorized". Sorting still applies within each group.
+- The **Charges** column shows the charge day for monthly bills, and the next charge date for other bills. "No date" means a non-monthly bill doesn't have a charge date yet.
 - Your sort and grouping choices are remembered on that device.
 - **The filter menu** shows all bills, active ones or paused ones.
 - **Edit** changes a bill. To delete one, click **Delete** in the editor and then click it again to confirm.
