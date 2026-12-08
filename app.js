@@ -1,7 +1,9 @@
-const SEED={settings:{savings:200,anchor:"2025-04-04"},
-income:[{id:"dakota",name:"Dakota",freq:"Bi-Weekly",amount:1300,order:1},{id:"alex",name:"Alex",freq:"Bi-Weekly",amount:1100,order:2}],
-bills:[["Utilities","Electric","Monthly",1,150],["Utilities","Trash","Quarterly",1,72],["Debt","Chase Credit Card","Monthly",4,100],["Utilities","AT&T","Monthly",5,125.19],["Home","Mortgage","Monthly",7,1887.6],["Entertainment","Netflix","Monthly",10,21.07],["Pets","Vet","Monthly",12,98.5],["Debt","Car Payment","Monthly",13,null,1],["Utilities","Water","Monthly",14,100],["Entertainment","Hulu & Disney+","Monthly",17,13.38],["Utilities","Car Insurance","Monthly",21,229.64],["Entertainment","HBO","Monthly",27,3],["Subscriptions","BarkBox","Monthly",null,null,1],["Entertainment","Crunchyroll","Yearly",null,139.99],["Subscriptions","MeUndies","Monthly",null,null,1],["Debt","Citi Credit Card","Monthly",null,null,1],["Home","Lawn Care","Bi-Weekly",null,50],["Subscriptions","Google Home","Yearly",null,100],["Subscriptions","Sam's Club","Yearly",null,120]]
- .map((b,i)=>({id:"b"+(i+1),category:b[0],name:b[1],freq:b[2],day:b[3],amount:b[4],notes:"",paused:!!b[5]}))};
+const DEFAULTS={savings:0,anchor:"2025-01-03"};
+// Generic example data for visitors who want to try the site. No one's real budget is in this file.
+const SAMPLE={settings:{savings:150,anchor:"2025-01-03"},
+income:[{id:"p1",name:"Person 1",freq:"Bi-Weekly",amount:1400,order:1},{id:"p2",name:"Person 2",freq:"Bi-Weekly",amount:1200,order:2}],
+bills:[["Home","Rent","Monthly",1,1500],["Utilities","Electric","Monthly",8,120],["Utilities","Internet","Monthly",12,70],["Utilities","Phone","Monthly",15,90],["Debt","Credit Card","Monthly",20,150],["Utilities","Car Insurance","Monthly",24,140],["Entertainment","Streaming","Monthly",27,18],["Subscriptions","Gym","Monthly",5,40,1],["Subscriptions","Warehouse Club","Yearly",null,65]]
+ .map((b,i)=>({id:"s"+(i+1),category:b[0],name:b[1],freq:b[2],day:b[3],amount:b[4],notes:"",paused:!!b[5]}))};
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -18,8 +20,8 @@ const PER_YEAR={Weekly:52,"Bi-Weekly":26,Monthly:12,Quarterly:4,Yearly:1};
 const monthly=(f,a)=>(+a||0)*(PER_YEAR[f]||0)/12;
 const num=v=>v===""||v==null||isNaN(+v)?null:+v;
 
-let S={bills:[],income:[],settings:{...SEED.settings}};
-let mode="loading",view=0;
+let S={bills:[],income:[],settings:{...DEFAULTS}};
+let mode="loading",view=0,where="";
 const got={bills:false,income:false,settings:false};
 
 function nextPayday(){const a=parseYMD(S.settings.anchor),n=Math.max(0,Math.ceil(diff(today(),a)/14));return addDays(a,14*n)}
@@ -48,6 +50,7 @@ function renderSummary(){
   $("#legend").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${esc(p[0])} <b class="num">${esc($$(p[1]))}</b></span>`).join("");
   $("#stats").innerHTML=[["Monthly income",t.inc],["Monthly bills",t.exp],["Left after bills",t.inc-t.exp],["Fun money total",t.fun]].map(([l,v])=>`<div><b class="num">${esc($$(v))}</b><span>${l}</span></div>`).join("");
   let a="";
+  if(!S.bills.length&&!S.income.length&&mode!=="loading")a+=`<div class="alert" style="background:var(--bg);border:1.5px solid var(--ink)"><b>New here?</b> Add your take-home pay under Income at the bottom, then add your bills. Everything stays in this browser unless you sign in.</div>`;
   if(t.fun<0)a+=`<div class="alert">Bills and savings are more than income by <b class="num">${esc($$(-t.fun))}</b> a month.</div>`;
   if(t.missing.length)a+=`<div class="alert">${t.missing.length} active bill${t.missing.length>1?"s have":" has"} no amount: ${t.missing.map(b=>esc(b.name)).join(", ")}.</div>`;
   if(t.pausedN)a+=`<div class="alert" style="background:var(--bg);border:1px solid var(--line)">${t.pausedN} paused bill${t.pausedN>1?"s":""} not counted${t.paused?`: <b class="num">${esc($$(t.paused))}</b> a month`:""}.</div>`;
@@ -71,7 +74,8 @@ function renderBills(){
   const list=S.bills.filter(b=>(f==="all"||(f==="paused")===!!b.paused)&&(!q||`${b.name} ${b.category} ${b.notes}`.toLowerCase().includes(q)))
     .sort((a,b)=>(a.day||99)-(b.day||99)||String(a.name).localeCompare(b.name));
   $("#cats").innerHTML=[...new Set(S.bills.map(b=>b.category).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join("");
-  if(!S.bills.length){$("#bills").innerHTML=`<div class="empty"><p>No bills yet.</p>${mode!=="loading"?`<button class="btn solid" id="seed">Load the bills from my spreadsheet</button>`:""}</div>`;const s=$("#seed");if(s)s.onclick=seedDb;return}
+  if(!S.bills.length){const hasLocal=mode==="db"&&localBills().length;
+    $("#bills").innerHTML=`<div class="empty"><p>No bills yet. Add your first one, or:</p><p style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">${hasLocal?`<button class="btn solid" data-act="copyLocal">Copy the ${hasLocal} bills saved in this browser</button>`:""}<button class="btn" data-act="import">Restore from a backup file</button>${mode==="local"?`<button class="btn" data-act="sample">Try example bills</button>`:""}</p></div>`;return}
   if(!list.length){$("#bills").innerHTML=`<div class="empty">No bills match.</div>`;return}
   $("#bills").innerHTML=`<table class="bt"><thead><tr><th>Bill</th><th>Frequency</th><th class="r">Day</th><th class="r">Amount</th><th class="r">Per month</th><th>Paid from</th><th>Paused</th><th></th></tr></thead><tbody>${list.map(b=>{
     const w=!b.paused&&b.freq==="Monthly"&&b.day?chargeOnOrAfter(+b.day,P):null,win=w?addDays(P,14*Math.floor(diff(w,P)/14)):null;
@@ -84,20 +88,22 @@ function renderIncome(){
 
 function render(){renderSummary();renderPaycheck();renderBills();
   if(!$("#income").contains(document.activeElement))renderIncome();
-  $("#status").textContent=mode==="db"?`Saved and shared · next payday ${fmtD(nextPayday())}`:mode==="local"?"Demo mode: Firebase isn't set up, so changes stay in this browser":"Loading your bills…"}
+  $("#status").textContent=mode==="loading"?"Loading your bills…":where}
 
-/* ---------- storage: Firebase (Google Sign-In + Firestore), or this browser in demo mode ---------- */
+/* ---------- storage ----------
+   Signed out: the budget is saved in this browser only.
+   Signed in:  accounts allowed by firestore.rules share households/<HOUSEHOLD>;
+               anyone else gets a private budget at users/<their id>. */
 import { firebaseConfig, HOUSEHOLD } from "./firebase-config.js";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
-let fs=null,api=null,unsubs=[];
+let fs=null,api=null,unsubs=[],base=[];
 const uid=()=>(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2)).replace(/-/g,"").slice(0,16);
 const clean=o=>{const r={...o};delete r.id;return r};
-const LS="household-budget-demo";
+const LS="household-budget-local";
+function readLocal(){try{const v=JSON.parse(localStorage.getItem(LS)||"null");return v&&Array.isArray(v.bills)?v:null}catch(e){return null}}
+const localBills=()=>(readLocal()||{bills:[]}).bills;
 function saveLocal(){if(mode==="local")try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
-const ref={
-  col:c=>api.collection(fs,"households",HOUSEHOLD,c),
-  doc:(c,id)=>api.doc(fs,"households",HOUSEHOLD,c,id),
-  home:()=>api.doc(fs,"households",HOUSEHOLD)};
+const ref={col:c=>api.collection(fs,...base,c),doc:(c,id)=>api.doc(fs,...base,c,id),home:()=>api.doc(fs,...base)};
 async function put(col,obj){
   const arr=col==="bills"?S.bills:S.income,i=arr.findIndex(x=>x.id===obj.id);
   if(i<0)arr.push(obj);else arr[i]=obj;render();saveLocal();
@@ -108,41 +114,60 @@ async function remove(col,id){
 let setT=null;
 function putSettings(patch){Object.assign(S.settings,patch);render();saveLocal();
   if(mode==="db"){clearTimeout(setT);setT=setTimeout(async()=>{try{await api.setDoc(ref.home(),{...S.settings})}catch(e){fail(e)}},500)}}
-function fail(e){const msg=String(e&&(e.code||e.message||e));
-  if(/permission/i.test(msg))return lock("This Google account isn't on the list of people allowed to use this budget. Sign in with another account, or add this email to the Firestore rules.");
-  $("#status").textContent="Couldn't save that change. Check your connection and try again."}
-async function seedDb(){
-  for(const b of SEED.bills)await put("bills",{...b});
-  if(!S.income.length)for(const i of SEED.income)await put("income",{...i});
-  putSettings({...SEED.settings})}
-function useLocal(){mode="local";let saved=null;try{saved=JSON.parse(localStorage.getItem(LS)||"null")}catch(e){}
-  S=saved&&Array.isArray(saved.bills)?saved:structuredClone(SEED);document.body.classList.remove("locked");render()}
-
-function lock(msg){document.body.classList.add("locked");$("#gateMsg").textContent=msg||"";
-  unsubs.forEach(u=>u());unsubs=[];S={bills:[],income:[],settings:{...SEED.settings}};mode="loading"}
-function listen(){
+function fail(e){$("#status").textContent=/permission/i.test(String(e&&(e.code||e.message||e)))?"You don't have permission to change this budget.":"Couldn't save that change. Check your connection and try again."}
+async function loadAll(data){
+  if(!data||!Array.isArray(data.bills))throw new Error("That file isn't a budget backup.");
+  for(const b of data.bills)await put("bills",{...b,id:String(b.id||uid())});
+  if(!S.income.length&&Array.isArray(data.income))for(const i of data.income)await put("income",{...i,id:String(i.id||uid())});
+  if(data.settings)putSettings({...DEFAULTS,...data.settings})}
+function stop(){unsubs.forEach(u=>u());unsubs=[]}
+function useLocal(note){stop();mode="local";S=readLocal()||{bills:[],income:[],settings:{...DEFAULTS}};
+  where=note||"Saved in this browser only. Sign in to sync across devices.";render()}
+function listen(label){
+  stop();mode="loading";S={bills:[],income:[],settings:{...DEFAULTS}};render();
   const got={bills:false,income:false,settings:false};
-  const ready=k=>{got[k]=true;if(got.bills&&got.income&&got.settings){mode="db";document.body.classList.remove("locked")}render()};
+  const ready=k=>{got[k]=true;if(got.bills&&got.income&&got.settings){mode="db";where=label}render()};
+  const err=e=>{fail(e)};
   unsubs=[
-   api.onSnapshot(ref.col("bills"),s=>{S.bills=s.docs.map(d=>({id:d.id,...d.data()}));ready("bills")},fail),
-   api.onSnapshot(ref.col("income"),s=>{S.income=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready("income")},fail),
-   api.onSnapshot(ref.home(),s=>{if(s.exists())S.settings={...SEED.settings,...s.data()};ready("settings")},fail)]}
+   api.onSnapshot(ref.col("bills"),s=>{S.bills=s.docs.map(d=>({id:d.id,...d.data()}));ready("bills")},err),
+   api.onSnapshot(ref.col("income"),s=>{S.income=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready("income")},err),
+   api.onSnapshot(ref.home(),s=>{if(s.exists())S.settings={...DEFAULTS,...s.data()};ready("settings")},err)]}
 
 (async()=>{
-  if(!firebaseConfig||!firebaseConfig.apiKey||/PASTE/i.test(firebaseConfig.apiKey)){useLocal();$("#acct").hidden=true;return}
+  useLocal();
+  if(!firebaseConfig||!firebaseConfig.apiKey||/PASTE/i.test(firebaseConfig.apiKey)){$("#acct").hidden=true;return}
   try{
     const [app,auth,store]=await Promise.all(["firebase-app.js","firebase-auth.js","firebase-firestore.js"].map(f=>import(FB+f)));
     api={...auth,...store};
     const fbApp=app.initializeApp(firebaseConfig),authObj=auth.getAuth(fbApp);fs=store.getFirestore(fbApp);
     const provider=new auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
-    $("#signIn").onclick=async()=>{$("#gateMsg").textContent="";try{await auth.signInWithPopup(authObj,provider)}catch(e){
-      if(!/popup-closed|cancelled-popup/.test(e.code||""))$("#gateMsg").textContent="Sign-in didn't finish: "+(e.code||e.message)}};
+    $("#signIn").onclick=async()=>{try{await auth.signInWithPopup(authObj,provider)}catch(e){
+      if(!/popup-closed|cancelled-popup/.test(e.code||""))$("#status").textContent="Sign-in didn't finish: "+(e.code||e.message)}};
     $("#signOut").onclick=()=>auth.signOut(authObj);
-    auth.onAuthStateChanged(authObj,u=>{
-      $("#who").textContent=u?(u.email||u.displayName||""):"";$("#signOut").hidden=!u;
-      if(u){$("#gateMsg").textContent="Loading your bills…";listen()}else lock("")});
-  }catch(e){lock("Couldn't load Firebase. Check your internet connection and firebase-config.js, then reload.")}
+    auth.onAuthStateChanged(authObj,async u=>{
+      $("#who").textContent=u?(u.email||u.displayName||""):"";$("#signOut").hidden=!u;$("#signIn").hidden=!!u;
+      if(!u)return useLocal();
+      mode="loading";render();
+      let shared=false;
+      try{await store.getDoc(store.doc(fs,"households",HOUSEHOLD));shared=true}
+      catch(e){if(e.code!=="permission-denied")return useLocal("Couldn't reach your saved budget, so this is the copy saved in this browser. Reload to try again.")}
+      if(shared){base=["households",HOUSEHOLD];listen("Shared household budget · changes sync for both of you")}
+      else{base=["users",u.uid];listen("Your private budget · synced to your Google account")}});
+  }catch(e){$("#signIn").hidden=true;useLocal("Saved in this browser only. Sign-in is unavailable right now.")}
 })();
+
+/* ---------- backup ---------- */
+function exportJSON(){
+  const data={app:"household-budget",version:1,exported:new Date().toISOString(),settings:S.settings,income:S.income,bills:S.bills};
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,1)],{type:"application/json"}));
+  a.download=`budget-backup-${ymd(today())}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
+$("#importFile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{await loadAll(JSON.parse(await f.text()));$("#status").textContent="Backup restored."}catch(err){$("#status").textContent="Couldn't restore: "+(err.message||"unreadable file")}});
+$("#export").onclick=exportJSON;$("#import").onclick=()=>$("#importFile").click();
+$("#bills").addEventListener("click",e=>{const a=e.target.closest("[data-act]");if(!a)return;
+  if(a.dataset.act==="import")$("#importFile").click();
+  if(a.dataset.act==="sample")loadAll(structuredClone(SAMPLE));
+  if(a.dataset.act==="copyLocal")loadAll(readLocal())});
 
 /* ---------- events ---------- */
 let editing=null;

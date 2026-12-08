@@ -1,11 +1,14 @@
 rules_version = '2';
 
-// Only the Google accounts listed below can read or change the budget.
-// Replace the two example emails with yours and Alex's, all lowercase, then click Publish.
+// Who can see what:
+// - The shared household budget: only the Google accounts listed below.
+//   Replace the two example emails with yours and Alex's, all lowercase.
+// - Everyone else who signs in gets a private budget that only they can read or change.
+// - People who don't sign in keep their budget in their own browser, so the database never sees it.
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    function allowed() {
+    function household() {
       return request.auth != null
         && request.auth.token.email_verified == true
         && request.auth.token.email.lower() in [
@@ -14,11 +17,21 @@ service cloud.firestore {
         ];
     }
 
-    match /households/{household} {
-      allow read, write: if allowed();
+    function owner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
 
+    match /households/{household} {
+      allow read, write: if household();
       match /{subcollection}/{item} {
-        allow read, write: if allowed();
+        allow read, write: if household();
+      }
+    }
+
+    match /users/{userId} {
+      allow read, write: if owner(userId);
+      match /{subcollection}/{item} {
+        allow read, write: if owner(userId);
       }
     }
   }
