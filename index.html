@@ -59,12 +59,13 @@ main{display:flex;flex-direction:column}.colL,.colR{display:contents}
 .big mark{display:inline-block;max-width:100%}
 .big mark{background:var(--acc);color:var(--onacc);padding:0 .08em}
 .split{display:flex;gap:2px;height:44px;margin-top:22px;padding:3px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
-.split div{height:100%;border-radius:3px;transition:width .4s ease;flex:0 1 auto}.split{gap:0!important}.split div+div{margin-left:2px}.split div[style*="width:0%"]{margin-left:0}
+.split{overflow:hidden}.splitIn{display:flex;width:100%;height:100%;transform-origin:0 50%}
+.splitIn>div{height:100%;border-radius:3px;transition:width .4s ease;flex:0 1 auto}.splitIn>div+div{margin-left:2px}.splitIn>div[style*="width:0%"]{margin-left:0}
 .chartH{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px;font-size:14px}
 .mseg.sm{margin:0}.mseg.sm button{min-height:36px;padding:0 14px;font-size:14px}
 .chartwrap .split{margin-top:10px}
 .crumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:14px;min-height:0}.crumb:not(:empty){margin-top:8px}.crumb .lnk{min-height:30px;padding:0 2px}
-.split .dr{cursor:pointer}.split .dr:hover,.split .dr:focus-visible{filter:brightness(1.12);outline:2px solid var(--ink);outline-offset:1px}
+.splitIn .dr{cursor:pointer}.splitIn .dr:hover,.splitIn .dr:focus-visible{filter:brightness(1.12);outline:2px solid var(--ink);outline-offset:1px}
 .donut circle.dr{cursor:pointer}.donut circle.dr:hover,.donut circle.dr:focus-visible{stroke-width:34;outline:none}
 .legend .lg{display:inline-flex;align-items:center;gap:0 5px;padding:2px 4px;margin:-2px -4px;border:0;background:none;font:inherit;color:inherit;cursor:pointer;border-radius:4px;text-align:left}
 .legend .lg:hover,.legend .lg:focus-visible{background:color-mix(in srgb,var(--ink) 8%,transparent)}
@@ -369,6 +370,6 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 </form></dialog>
 
 
-<script type="module" src="app.js?v=24"></script>
+<script type="module" src="app.js?v=25"></script>
 </body>
 </html>

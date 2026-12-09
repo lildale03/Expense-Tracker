@@ -98,13 +98,25 @@ function chartLevel(t){
   const sp=planSpent(),parts=[["Bills",t.exp,"var(--billc)","bills"],...t.plan.map(p=>[p.name||"Untitled",p.value,p.color,p.id in sp?"plan:"+p.id:null])];
   if(t.unplanned>0)parts.push(["Not planned yet",t.unplanned,chartMode==="pie"?"color-mix(in srgb,var(--ink) 9%,var(--bg))":"transparent",null]);
   return{parts,whole:Math.max(t.inc,parts.reduce((s,p)=>s+p[1],0)),crumbs:[],center:"Monthly income",centerAmt:t.inc,note:t.exp>0?"Click Bills to break it down.":""}}
-function goDrill(key){if(key==="bills")drill=["bills"];else if(key.startsWith("cat:"))drill=["bills",key.slice(4)];else if(key.startsWith("plan:"))drill=["plan",key.slice(5)];drillAnim=true;renderSummary()}
+/* where a part sits in the current chart, as fractions of the whole (0–1) */
+function partSpan(level,key){const sh=level.parts.filter(p=>p[1]>0),W=level.whole||1;let at=0;
+  for(const p of sh){if(p[3]===key)return[at/W,(at+p[1])/W];at+=p[1]}return null}
+let pendingZoom=null;
+function goDrill(key){const span=partSpan(chartLevel(totals()),key);
+  if(key==="bills")drill=["bills"];else if(key.startsWith("cat:"))drill=["bills",key.slice(4)];else if(key.startsWith("plan:"))drill=["plan",key.slice(5)];
+  pendingZoom=span?{dir:"in",a:span[0],b:span[1]}:null;drillAnim=!span;renderSummary()}
+/* go back up: the part we came from shrinks back into its place */
+function drillUp(to){const from=drill;drill=to;const key=from[0]==="plan"?"plan:"+from[1]:(from.length>1&&to.length===1)?"cat:"+from[1]:"bills";
+  pendingZoom={dir:"out",key};renderSummary()}
 function renderSummary(){
   const t=totals();
   $("#funEach").textContent=$$(t.extra);
   const lvl=chartLevel(t),parts=lvl.parts,isPie=chartMode==="pie";
   const whole=lvl.whole||1,shown=parts.filter(p=>p[1]>0),anim=drillAnim&&mode!=="loading"&&shown.length>0;if(anim)drillAnim=false;
   /* one continuous sweep: each segment starts when the previous one ends; time is proportional to its size */
+  const zoom=pendingZoom&&mode!=="loading"?pendingZoom:null;pendingZoom=null;
+  let zSpan=null;if(zoom){if(zoom.dir==="in")zSpan=[zoom.a,zoom.b];else{const sp=partSpan(lvl,zoom.key);if(sp)zSpan=sp}}
+  const ZMS=650,ZEASE="cubic-bezier(.2,.7,.2,1)";
   const SWEEP=900,timing=[];{let at=0;for(const p of shown){const d=Math.max(70,p[1]/whole*SWEEP);timing.push([d,at]);at+=d}}
   const tr=(prop,i)=>anim?`transition:${prop} ${timing[i][0].toFixed(0)}ms linear ${timing[i][1].toFixed(0)}ms;`:"";
   $("#chartwrap").classList.toggle("pie",isPie);$("#split").hidden=isPie;$("#pie").hidden=!isPie;
@@ -113,10 +125,17 @@ function renderSummary(){
   $("#chartLbl").textContent=drill.length?lvl.title:"Where the month's income goes";
   const dd=p=>p[3]?` data-drill="${esc(p[3])}" tabindex="0" role="button" aria-label="Show ${esc(p[0])}"`:"";
   if(isPie){const R=70,C=2*Math.PI*R,gap=shown.length>1?1.5:0;let off=0;
-    const segs=shown.map((p,i)=>{const len=Math.max(0,p[1]/whole*C-gap),seg=`<circle class="${p[3]?"dr":""}"${dd(p)} style="${tr("stroke-dasharray",i)}" r="${R}" cx="90" cy="90" fill="none" stroke="${p[2]}" stroke-width="30" stroke-dasharray="${anim?`0 ${C.toFixed(2)}`:`${len.toFixed(2)} ${(C-len).toFixed(2)}`}" data-to="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)"><title>${esc(p[0])}: ${esc($$(p[1]))}</title></circle>`;off+=p[1]/whole*C;return seg}).join("");
+    const kIdx=zoom&&zoom.dir==="out"?shown.findIndex(p=>p[3]===zoom.key):-1;
+    const segs=shown.map((p,i)=>{const len=Math.max(0,p[1]/whole*C-gap);let da=anim?`0 ${C.toFixed(2)}`:`${len.toFixed(2)} ${(C-len).toFixed(2)}`,doff=-off;
+      if(zSpan&&zoom.dir==="in"){const k=zSpan[1]-zSpan[0],l0=len*k;da=`${l0.toFixed(2)} ${(C-l0).toFixed(2)}`;doff=-(zSpan[0]*C+off*k)}
+      if(zSpan&&zoom.dir==="out"&&kIdx>=0){da=i===kIdx?`${C.toFixed(2)} 0`:`0 ${C.toFixed(2)}`;doff=i<=kIdx?0:-C}
+      const seg=`<circle class="${p[3]?"dr":""}"${dd(p)} style="${tr("stroke-dasharray",i)}" r="${R}" cx="90" cy="90" fill="none" stroke="${p[2]}" stroke-width="30" stroke-dasharray="${da}" data-to="${len.toFixed(2)} ${(C-len).toFixed(2)}" data-off="${(-off).toFixed(2)}" stroke-dashoffset="${doff.toFixed(2)}" transform="rotate(-90 90 90)"><title>${esc(p[0])}: ${esc($$(p[1]))}</title></circle>`;off+=p[1]/whole*C;return seg}).join("");
     $("#pie").innerHTML=`<svg viewBox="0 0 180 180">${segs}<text x="90" y="84" text-anchor="middle" class="pieC1">${esc(lvl.center)}</text><text x="90" y="108" text-anchor="middle" class="pieC2 num">${esc("$"+Math.round(lvl.centerAmt).toLocaleString("en-US"))}</text></svg>`}
-  else $("#split").innerHTML=shown.map((p,i)=>`<div class="${p[3]?"dr":""}"${dd(p)} style="${tr("width",i)}width:${anim?0:(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" data-to="${(p[1]/whole*100).toFixed(2)}%" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("");
-  if(anim)requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const c of document.querySelectorAll("#pie circle[data-to]"))c.setAttribute("stroke-dasharray",c.dataset.to);for(const d of document.querySelectorAll("#split div[data-to]"))d.style.width=d.dataset.to}));
+  else $("#split").innerHTML=`<div class="splitIn"${zSpan?` style="transform:${zoom.dir==="in"?`translateX(${(zSpan[0]*100).toFixed(3)}%) scaleX(${Math.max(.001,zSpan[1]-zSpan[0]).toFixed(4)})`:`scaleX(${(1/Math.max(.001,zSpan[1]-zSpan[0])).toFixed(4)}) translateX(${(-zSpan[0]*100).toFixed(3)}%)`}"`:""}>`+shown.map((p,i)=>`<div class="${p[3]?"dr":""}"${dd(p)} style="${tr("width",i)}width:${anim?0:(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" data-to="${(p[1]/whole*100).toFixed(2)}%" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("")+`</div>`;
+  if(anim)requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const c of document.querySelectorAll("#pie circle[data-to]"))c.setAttribute("stroke-dasharray",c.dataset.to);for(const d of document.querySelectorAll("#split .splitIn>div[data-to]"))d.style.width=d.dataset.to}));
+  if(zSpan)requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    for(const c of document.querySelectorAll("#pie circle[data-to]")){c.style.transition=`stroke-dasharray ${ZMS}ms ${ZEASE},stroke-dashoffset ${ZMS}ms ${ZEASE}`;c.setAttribute("stroke-dasharray",c.dataset.to);c.setAttribute("stroke-dashoffset",c.dataset.off)}
+    const st=document.querySelector("#split .splitIn");if(st){st.style.transition=`transform ${ZMS}ms ${ZEASE}`;st.style.transform="none"}}));
   $("#legend").innerHTML=parts.map(p=>{const inner=`<i style="background:${p[2]}"></i>${esc(p[0])} <span class="v"><b class="num">${esc($$(p[1]))}</b>${(isPie||drill.length)&&whole?` <span class="mute">${Math.round(p[1]/whole*100)}%</span>`:""}</span>`;
     return p[3]?`<button type="button" class="lg dr" data-drill="${esc(p[3])}" title="Show ${esc(p[0])}">${inner}<span class="chev" aria-hidden="true">›</span></button>`:`<span>${inner}</span>`}).join("")+(lvl.note?`<span class="mute lgnote">${esc(lvl.note)}</span>`:"");
   $("#stats").innerHTML=[["Monthly income",t.inc],["Monthly bills",t.exp],["Planned",t.planned],["Not planned yet",t.unplanned]].map(([l,v])=>`<div><b class="num${v<0?" neg":""}">${esc($$(v))}</b><span>${l}</span></div>`).join("");
@@ -557,7 +576,7 @@ function planSpent(){const links=S.settings.catPlan||{},out={},t=today(),mk=ymd(
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=24";
+import { firebaseConfig } from "./firebase-config.js?v=25";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -701,8 +720,8 @@ $("#plan").addEventListener("click",e=>{const x=e.target.closest("[data-xp]"),l=
 
 $("#chartwrap").addEventListener("click",e=>{const d=e.target.closest("[data-drill]");if(d)goDrill(d.dataset.drill)});
 $("#chartwrap").addEventListener("keydown",e=>{const d=e.target.closest("[data-drill]");if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();goDrill(d.dataset.drill)}});
-$("#chartCrumb").addEventListener("click",e=>{const b=e.target.closest("[data-crumb]");if(!b)return;drill=drill.slice(0,+b.dataset.crumb===0?0:(drill[0]==="bills"?+b.dataset.crumb:0));drillAnim=true;renderSummary()});
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drill.length&&!document.querySelector("dialog[open]")&&!popFor){drill=drill.length>1&&drill[0]==="bills"?["bills"]:[];drillAnim=true;renderSummary()}});
+$("#chartCrumb").addEventListener("click",e=>{const b=e.target.closest("[data-crumb]");if(!b)return;drillUp(drill.slice(0,+b.dataset.crumb===0?0:(drill[0]==="bills"?+b.dataset.crumb:0)))});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drill.length&&!document.querySelector("dialog[open]")&&!popFor){drillUp(drill.length>1&&drill[0]==="bills"?["bills"]:[])}});
 $("#chartSeg").addEventListener("click",e=>{const b=e.target.closest("[data-chart]");if(!b)return;chartMode=b.dataset.chart;drillAnim=true;
   try{localStorage.setItem("household-budget-chart",chartMode)}catch(err){}renderSummary()});
 
