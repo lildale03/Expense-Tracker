@@ -265,6 +265,20 @@ Backups are also an easy way to move a budget between browsers or accounts.
 
 ---
 
+## Install it as an app
+
+The site can be installed on your phone, tablet or computer so it opens from its own icon, full-screen, without the browser bar. It also opens without a connection, showing your last-loaded budget.
+
+- **Android (Chrome):** tap **Install app** at the top of the page, or use the **⋮** menu → **Install app** / **Add to Home screen**.
+- **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen** → **Add**. The **Install app** button shows these steps.
+- **Computer (Chrome or Edge):** click the install icon in the address bar, or **Install app** on the page.
+
+Press and hold the app icon (Android) for shortcuts to **Coming up**, the **Bill calendar** and **Import bank transactions**. On devices that support it, the icon shows a badge with the number of bills due so far this month that aren't marked paid. On iPhone, badges only appear if notifications are allowed for the app.
+
+The installed app has its own sign-in, so you may need to sign in once inside it.
+
+---
+
 ## Themes
 
 Click **Theme** in the top bar to change how the site looks:

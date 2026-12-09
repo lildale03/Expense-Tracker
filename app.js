@@ -265,7 +265,7 @@ function renderPlan(){
     <label>As<select data-k="unit"><option value="$"${p.unit!=="%"?" selected":""}>$ a month</option><option value="%"${p.unit==="%"?" selected":""}>% of extra</option></select></label>
     <span class="pv"><b class="num">${esc($$(p.value))}</b><span class="mute">a month</span><span class="psp">${esc(spentText(p,sp))}</span></span><button class="lnk" data-xp="${esc(p.id)}">Remove</button></div>`).join("")
     ||`<div class="empty"><p>Nothing planned yet. Add lines like Savings, each person's spending money, or a trip fund.</p>${legacy?`<button class="btn solid" data-act="legacySav">Add my ${esc($$(+S.settings.savings))} savings</button>`:""}</div>`}
-function render(){renderSummary();renderUpcoming();renderPlan();renderProjection();renderPaycheck();renderBills();renderGoals();renderDebts();renderSpending();
+function render(){try{paintBadge()}catch(e){}renderSummary();renderUpcoming();renderPlan();renderProjection();renderPaycheck();renderBills();renderGoals();renderDebts();renderSpending();
   renderIncome();
   $("#status").textContent=mode==="loading"?"Loading your bills…":where}
 
@@ -609,7 +609,7 @@ function planSpent(){const links=S.settings.catPlan||{},out={},t=today(),mk=ymd(
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=30";
+import { firebaseConfig } from "./firebase-config.js?v=31";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -701,7 +701,7 @@ const AUTH_ERR={"auth/invalid-email":"That email address doesn't look right.","a
   "auth/operation-not-allowed":"Email sign-in isn't switched on for this site yet. The site owner needs to enable Email/Password in Firebase.",
   "auth/popup-blocked":"Your browser blocked the Google window. Allow pop-ups for this site and try again."};
 const authErr=e=>AUTH_ERR[e&&e.code]||`Something went wrong (${(e&&(e.code||e.message))||"unknown"}).`;
-function openAuth(m){authMode=m;paintAuth();$("#authMsg").textContent="";$("#authMsg").className="";$("#authDlg").showModal();setTimeout(()=>$("#authEmail").focus(),50)}
+function openAuth(m){authMode=m;paintAuth();$("#authMsg").textContent="";$("#authMsg").className="";if(typeof isStandalone==="function"&&isStandalone()&&isIOS){$("#authMsg").textContent="In the iPhone app, Google sign-in can open a separate window. If it doesn't come back here, sign in once in Safari, or use email and password.";$("#authMsg").className="ok"}$("#authDlg").showModal();setTimeout(()=>$("#authEmail").focus(),50)}
 function paintAuth(){const c=authMode==="create";$("#authT").textContent=c?"Create an account":"Sign in";
   $("#authGo").textContent=c?"Create account":"Sign in";$("#authPw").autocomplete=c?"new-password":"current-password";
   $("#authSwitch").innerHTML=c?`Already have an account? <button type="button" class="lnk" data-am="signin">Sign in</button>`:`New here? <button type="button" class="lnk" data-am="create">Create an account</button>`;
@@ -839,6 +839,29 @@ $("#spendBody").addEventListener("change",e=>{const c=e.target.closest("[data-tx
   if(c){const t=allTx().find(x=>x.id===c.dataset.txcat);if(t)putSettings({catRules:{...(S.settings.catRules||{}),[merchantKey(t.desc)]:c.value}})}
   if(p)putSettings({catPlan:{...(S.settings.catPlan||{}),[p.dataset.catplan]:p.value}})});
 $("#spClear").onclick=e=>{const b=e.currentTarget;twice(b,async()=>{for(const m of[...(S.tx||[])])await remove("tx",m.id);spM=null;b.textContent="Remove imported transactions";delete b.dataset.sure;render()})};
+
+/* ---------- install as an app ---------- */
+const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+const UA=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),isAndroid=/Android/.test(UA);
+let installEvt=null;
+function paintInstall(){$("#installBtn").hidden=isStandalone()||!(installEvt||isIOS||isAndroid)}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;paintInstall()});
+window.addEventListener("appinstalled",()=>{installEvt=null;paintInstall()});
+$("#installBtn").onclick=async()=>{
+  if(installEvt){installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;paintInstall();return}
+  $("#instBody").innerHTML=isIOS
+    ?`<p>On iPhone and iPad, add it from the Share menu:</p><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <span class="key">Share</span> button (the square with an arrow, at the bottom or top of the screen).</li><li>Scroll down and tap <span class="key">Add to Home Screen</span>.</li><li>Make sure <b>Open as Web App</b> is on, if you see it, then tap <span class="key">Add</span>.</li></ol><p class="mute" style="font-size:14px">It opens full-screen like any other app. You may need to sign in once inside the app.</p>`
+    :`<p>Your browser didn't offer the install prompt yet. You can install it from the browser menu:</p><ol><li>Open this page in <b>Chrome</b>.</li><li>Tap the <span class="key">⋮</span> menu at the top right.</li><li>Tap <span class="key">Add to Home screen</span> or <span class="key">Install app</span>, then <span class="key">Install</span>.</li></ol><p class="mute" style="font-size:14px">If you only see "Add to Home screen" and it makes a plain shortcut, reload the page once and try again.</p>`;
+  $("#installDlg").showModal()};
+$("#instClose").onclick=()=>$("#installDlg").close();
+paintInstall();
+if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
+/* shortcuts from the app icon: #coming-up, #calendar, #import */
+function openHash(){const h=location.hash.slice(1);if(h==="import"){impStep1();$("#impDlg").showModal()}else if(h){const el=document.getElementById(h);if(el)setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"start"}),300)}}
+window.addEventListener("hashchange",openHash);setTimeout(openHash,400);
+/* app icon badge: bills due today or overdue this month and not marked paid (where the device supports badges) */
+function paintBadge(){if(!("setAppBadge" in navigator)||!isStandalone())return;const t=today(),n=occurrences(new Date(t.getFullYear(),t.getMonth(),1),t).filter(o=>!isPaid(o.b,o.d)).length;
+  (n?navigator.setAppBadge(n):navigator.clearAppBadge()).catch(()=>{})}
 
 /* ---------- plan color picker ---------- */
 let popFor=null;

@@ -5,6 +5,15 @@
 <script>try{const r=document.documentElement,t=localStorage.getItem("household-budget-theme"),a=localStorage.getItem("household-budget-accent");if(t==="light"||t==="dark")r.dataset.theme=t;if(a)r.dataset.accent=a}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Household Budget</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1a19" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Budget">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -94,6 +103,7 @@ main{display:flex;flex-direction:column}.colL,.colR{display:contents}
 .orline{display:flex;align-items:center;gap:12px;margin:18px 0 4px;color:var(--mute);font-size:13px}.orline::before,.orline::after{content:"";flex:1;height:1px;background:var(--line)}
 #authMsg.ok{color:light-dark(#1e7a3f,#7ee2a1)}#authMsg:empty{display:none}
 #verifyBar{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap;margin-top:14px}#verifyBar:not([hidden]){padding-top:14px!important;padding-bottom:14px!important;background:var(--warn)}
+#instBody ol{padding-left:22px;line-height:1.7}#instBody .key{display:inline-block;padding:0 6px;border:1px solid var(--line);border-radius:4px;font-weight:600;white-space:nowrap}
 #themeDot{display:inline-block;width:14px;height:14px;border-radius:50%;border:1.5px solid var(--ink);background:var(--acc)}
 .mseg{display:flex;border:1.5px solid var(--ink);margin-top:6px}.mseg button{flex:1;min-height:44px;border:0;background:transparent;font:inherit;font-weight:600;color:inherit;cursor:pointer}
 .mseg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -108,7 +118,7 @@ main{display:flex;flex-direction:column}.colL,.colR{display:contents}
 dialog form#shareForm{padding:0}
 </style>
 <header class="band top wrap"><div class="topbar"><span id="status" class="mute">Loading your bills…</span>
- <span id="acct"><button class="btn gbtn" id="themeBtn" type="button" aria-haspopup="dialog"><span id="themeDot" aria-hidden="true"></span>Theme</button><select id="budgetPick" aria-label="Which budget" hidden></select><button class="btn gbtn" id="shareBtn" hidden>Share</button><span id="who" class="mute"></span><button class="lnk" id="signOut" hidden>Sign out</button><button class="btn gbtn" id="signIn" type="button" aria-haspopup="dialog">Sign in</button></span></div>
+ <span id="acct"><button class="btn gbtn" id="installBtn" type="button" hidden>Install app</button><button class="btn gbtn" id="themeBtn" type="button" aria-haspopup="dialog"><span id="themeDot" aria-hidden="true"></span>Theme</button><select id="budgetPick" aria-label="Which budget" hidden></select><button class="btn gbtn" id="shareBtn" hidden>Share</button><span id="who" class="mute"></span><button class="lnk" id="signOut" hidden>Sign out</button><button class="btn gbtn" id="signIn" type="button" aria-haspopup="dialog">Sign in</button></span></div>
 <h1>Household Budget</h1></header>
 <div class="wrap" id="verifyBar" hidden style="padding:0 max(5vw,16px)"></div>
 <div class="wrap" id="invites" style="padding:0 max(5vw,16px)" aria-live="polite"></div>
@@ -251,7 +261,7 @@ label input{display:block;width:100%;margin-top:4px;font-weight:400}
 </section>
 </div>
 <div class="colR">
-<section class="band wrap s-up" aria-label="Coming up">
+<section class="band wrap s-up" id="coming-up" aria-label="Coming up">
   <div class="uphead"><h2>Coming up</h2><div id="upMonth"></div></div>
   <p class="mute" style="margin:4px 0 6px;font-size:14px">The next 7 days. Tick a bill once it's paid; it's crossed out here and on the calendar.</p>
   <div id="upList"></div><div id="upLate"></div>
@@ -278,7 +288,7 @@ label input{display:block;width:100%;margin-top:4px;font-weight:400}
 .agenda .d{flex:0 0 6.8em;color:var(--mute);white-space:nowrap}.agenda .w{flex:1 1 auto}.agenda .a{white-space:nowrap}
 @media(max-width:600px){.cell{min-height:58px;padding:4px}.cell .chip,.cell .pd{display:none}.cell .tot{display:block}.cell.pay .n{box-shadow:0 0 0 2px var(--acc)}.dow{padding:4px;font-size:12px}.agenda{display:block}}
 </style>
-<section class="s-cal band paycheck" aria-label="Bill calendar">
+<section id="calendar" class="s-cal band paycheck" aria-label="Bill calendar">
  <div class="wrap">
   <div class="ph"><div><div class="mute">Bill calendar</div><h2 id="calTitle">—</h2><div class="mute" id="checkAmt" style="font-size:14px;margin-top:6px"></div></div>
    <div class="seg" role="group" aria-label="Change month"><button id="calPrev" aria-label="Previous month">‹ Prev</button><button id="calToday">Today</button><button id="calNext" aria-label="Next month">Next ›</button></div></div>
@@ -355,6 +365,11 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
    <button class="btn solid wide" id="authGo">Sign in</button></form>
   <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:12px;font-size:14px"><span id="authSwitch"></span><button type="button" class="lnk" id="authForgot">Forgot password?</button></div>
 </div></dialog>
+<dialog id="installDlg" aria-labelledby="instT"><div style="padding:24px">
+  <h2 id="instT" style="font-size:26px">Install the app</h2>
+  <div id="instBody"></div>
+  <div class="acts" style="justify-content:flex-end"><button type="button" class="btn solid" id="instClose">Done</button></div>
+</div></dialog>
 <dialog id="themeDlg"><div style="padding:24px">
   <h2 style="font-size:26px">Theme</h2>
   <label style="margin-bottom:0">Mode</label><div class="mseg" id="modeSeg" role="group" aria-label="Mode"></div>
@@ -389,6 +404,6 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 </form></dialog>
 
 
-<script type="module" src="app.js?v=30"></script>
+<script type="module" src="app.js?v=31"></script>
 </body>
 </html>
