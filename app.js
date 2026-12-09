@@ -17,7 +17,7 @@ const diff=(a,b)=>Math.round((a-b)/DAY);
 const today=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
 const parseYMD=s=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||"");return m?new Date(+m[1],m[2]-1,+m[3]):new Date(2025,3,4)};
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-const PER_YEAR={Weekly:52,"Bi-Weekly":26,Monthly:12,Quarterly:4,Yearly:1};
+const PER_YEAR={Weekly:52,"Bi-Weekly":26,"Twice a month":24,Monthly:12,Quarterly:4,Yearly:1};
 const monthly=(f,a)=>(+a||0)*(PER_YEAR[f]||0)/12;
 const num=v=>v===""||v==null||isNaN(+v)?null:+v;
 
@@ -30,14 +30,23 @@ const DOW=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday
 /* Each income has its own schedule: freq + anchor (any real payday, YYYY-MM-DD); monthly pay may also set payDom. */
 const incAnchor=i=>parseYMD(i.anchor||S.settings.anchor||DEFAULTS.anchor);
 /* dates between from and to (inclusive) for a schedule: freq + anchor date (+ optional day of month) */
-function scheduleDates(freq,a,domIn,from,to){const out=[];
+function scheduleDates(freq,a,domIn,from,to,days2){const out=[];
+  if(freq==="Twice a month"){const ds=(Array.isArray(days2)&&days2.length?days2:[15,31]).map(Number);
+    for(let m=new Date(from.getFullYear(),from.getMonth(),1);m<=to;m=new Date(m.getFullYear(),m.getMonth()+1,1))
+      for(const d0 of [...new Set(ds.map(d=>Math.min(d,dim(m))))].sort((x,y)=>x-y)){const d=new Date(m.getFullYear(),m.getMonth(),d0);if(d>=from&&d<=to)out.push(d)}
+    return out}
   if(freq==="Weekly"||freq==="Bi-Weekly"){const st=freq==="Weekly"?7:14;let p=addDays(a,st*Math.ceil(diff(from,a)/st));while(p<=to){out.push(p);p=addDays(p,st)}return out}
   const step=freq==="Quarterly"?3:freq==="Yearly"?12:1,dom=+domIn||a.getDate();
   for(let m=new Date(from.getFullYear(),from.getMonth(),1);m<=to;m=new Date(m.getFullYear(),m.getMonth()+1,1)){
     const mo=(m.getFullYear()-a.getFullYear())*12+m.getMonth()-a.getMonth();if(((mo%step)+step)%step)continue;
     const d=new Date(m.getFullYear(),m.getMonth(),Math.min(dom,dim(m)));if(d>=from&&d<=to)out.push(d)}
   return out}
-const paysOf=(i,from,to)=>scheduleDates(i.freq,incAnchor(i),i.payDom,from,to);
+/* paydays that land on a weekend can move: "before" = Friday before, "after" = Monday after */
+const moveWeekend=(d,rule)=>{const w=d.getDay();if(rule==="before"&&(w===0||w===6))return addDays(d,w===6?-1:-2);if(rule==="after"&&(w===0||w===6))return addDays(d,w===6?2:1);return d};
+const paysOf=(i,from,to)=>{const rule=(i.freq==="Twice a month"||i.freq==="Monthly")?(i.weekend||"same"):"same";
+  const raw=scheduleDates(i.freq,incAnchor(i),i.payDom,rule==="same"?from:addDays(from,-3),rule==="same"?to:addDays(to,3),i.payDays);
+  return rule==="same"?raw:raw.map(d=>moveWeekend(d,rule)).filter(d=>d>=from&&d<=to)};
+const dayName=d=>+d>=31?"last day":ordinal(+d);
 const isYMD=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v);
 /* a bill's charge dates: monthly bills use their charge day, other bills repeat from their charge date */
 function billDates(b,from,to){if(b.paused)return[];
@@ -52,6 +61,9 @@ const payOnOrBefore=d=>{const e=payEvents(addDays(d,-400),d);return e.length?e[e
 function nextPayday(){const t=today();return(payEvents(t,addDays(t,400))[0]||{}).date||t}
 const who=e=>e.people.map((p,i)=>p.name||"Income "+(i+1)).join(" & ");
 function scheduleText(i){const a=incAnchor(i);
+  const wk=(i.freq==="Twice a month"||i.freq==="Monthly")&&i.weekend&&i.weekend!=="same"?` (${i.weekend==="before"?"Friday before":"Monday after"} if it's a weekend)`:"";
+  if(i.freq==="Twice a month"){const ds=(Array.isArray(i.payDays)&&i.payDays.length?i.payDays:[15,31]).map(Number).sort((x,y)=>x-y);return`on the ${ds.map(dayName).join(" and ")} of each month${wk}`}
+  if(i.freq==="Monthly")return`on the ${dayName(+i.payDom||a.getDate())} of each month${wk}`;
   return i.freq==="Weekly"?`every ${DOW[a.getDay()]}`:i.freq==="Bi-Weekly"?`every other ${DOW[a.getDay()]}`:i.freq==="Monthly"?`on day ${+i.payDom||a.getDate()} of each month`:i.freq==="Quarterly"?"every 3 months":"once a year"}
 function chargeOnOrAfter(day,start){
   const clamp=(y,m)=>new Date(y,m,Math.min(day,new Date(y,m+1,0).getDate()));
@@ -216,15 +228,20 @@ function renderBills(){
   }else body=`<tbody>${list.map(b=>billRow(b,T)).join("")}</tbody>`;
   $("#bills").innerHTML=`<table class="bt${view.group?" grouped":""}">${head}${body}</table>`}
 
+const dayOpts=sel=>{let o="";for(let d=1;d<=28;d++)o+=`<option value="${d}"${+sel===d?" selected":""}>${ordinal(d)}</option>`;
+  return o+`<option value="31"${+sel>=29?" selected":""}>Last day of the month</option>`};
+const wkSel=i=>`<label>If it's on a weekend<select data-k="wknd"><option value="before"${(i.weekend||"same")==="before"?" selected":""}>Paid the Friday before</option><option value="after"${i.weekend==="after"?" selected":""}>Paid the Monday after</option><option value="same"${(i.weekend||"same")==="same"?" selected":""}>No change</option></select></label>`;
 function renderIncome(force){
   const el=$("#income"),key=S.income.map(i=>i.id+":"+i.freq).join("|");
   if(!force&&key&&el.dataset.key===key){for(const i of S.income){const row=el.querySelector(`[data-i="${CSS.escape(i.id)}"]`);if(!row)continue;
     const nx=paysOf(i,today(),addDays(today(),400))[0];row.querySelector(".incfoot .mute").textContent=`Paid ${scheduleText(i)}${nx?` · next ${fmtD(nx)}`:""}`;
-    syncInputs(row,{name:i.name,amount:i.amount??"",anchor:ymd(incAnchor(i)),dom:+i.payDom||incAnchor(i).getDate(),wday:String(incAnchor(i).getDay())})}return}
+    const pds=(Array.isArray(i.payDays)&&i.payDays.length?i.payDays:[15,31]).map(Number);syncInputs(row,{name:i.name,amount:i.amount??"",anchor:ymd(incAnchor(i)),dom:String(Math.min(31,(+i.payDom||incAnchor(i).getDate())>=29?31:(+i.payDom||incAnchor(i).getDate()))),wday:String(incAnchor(i).getDay()),pd1:String(pds[0]),pd2:String(pds[1]??31),wknd:i.weekend||"same"})}return}
   el.dataset.key=key;
   $("#income").innerHTML=S.income.map(i=>{const a=incAnchor(i);let when;
     if(i.freq==="Weekly")when=`<label>Paid every<select data-k="wday">${DOW.map((d,n)=>`<option value="${n}"${n===a.getDay()?" selected":""}>${d}</option>`).join("")}</select></label>`;
-    else if(i.freq==="Monthly")when=`<label>Day of month<input data-k="dom" type="number" min="1" max="31" inputmode="numeric" value="${esc(+i.payDom||a.getDate())}"></label>`;
+    else if(i.freq==="Monthly")when=`<label>Day of month<select data-k="dom">${dayOpts(+i.payDom||a.getDate())}</select></label>${wkSel(i)}`;
+    else if(i.freq==="Twice a month"){const ds=(Array.isArray(i.payDays)&&i.payDays.length?i.payDays:[15,31]).map(Number);
+      when=`<label>First payday<select data-k="pd1">${dayOpts(ds[0])}</select></label><label>Second payday<select data-k="pd2">${dayOpts(ds[1]??31)}</select></label>${wkSel(i)}`}
     else when=`<label>${i.freq==="Bi-Weekly"?"Any recent payday":"A payday"}<input data-k="anchor" type="date" value="${esc(ymd(a))}"></label>`;
     const nx=paysOf(i,today(),addDays(today(),400))[0];
     return `<div class="inc" data-i="${esc(i.id)}"><label class="nm">Name<input data-k="name" value="${esc(i.name)}"></label><label>How often<select data-k="freq">${Object.keys(PER_YEAR).map(f=>`<option${f===i.freq?" selected":""}>${f}</option>`).join("")}</select></label><label>Per paycheck ($)<input data-k="amount" type="number" step="0.01" inputmode="decimal" value="${esc(i.amount??"")}"></label>${when}
@@ -316,7 +333,12 @@ function drawProjection(p){const s=$("#pjSvg");if(!s)return;
   if(pjRO)pjRO.disconnect();pjRO=new ResizeObserver(draw);pjRO.observe(s);draw()}
 
 /* ---------- savings goals ---------- */
-function goalCalc(g){const target=+g.target||0,saved=+g.saved||0,left=Math.max(0,target-saved),by=isYMD(g.by)?parseYMD(g.by):null,days=by?diff(by,today()):null;
+/* automatic saving: from autoFrom, add autoAmt on each autoDay of the month ("31" = last day) or on every payday ("pay"), up to the target */
+function autoDates(g,from,to){if(to<from)return[];return g.autoDay==="pay"?payEvents(from,to).map(e=>e.date):scheduleDates("Monthly",from,+g.autoDay||1,from,to)}
+function goalSaved(g){const base=+g.saved||0,target=+g.target||0;if(!g.auto||!(+g.autoAmt>0))return base;
+  const from=isYMD(g.autoFrom)?parseYMD(g.autoFrom):today(),n=autoDates(g,addDays(from,1),today()).length,v=base+n*(+g.autoAmt);return target?Math.min(target,v):v}
+const autoWhen=g=>g.autoDay==="pay"?"every payday":`on the ${dayName(+g.autoDay||1)} of each month`;
+function goalCalc(g){const target=+g.target||0,saved=goalSaved(g),left=Math.max(0,target-saved),by=isYMD(g.by)?parseYMD(g.by):null,days=by?diff(by,today()):null;
   const perMonth=left===0?0:days>0?left/(days/(365.25/12)):null;
   return{target,saved,left,by,days,perMonth,perWeek:perMonth==null?null:perMonth*12/52,pct:target?Math.min(1,saved/target):0}}
 function goalStatus(g){const c=goalCalc(g);
@@ -324,6 +346,11 @@ function goalStatus(g){const c=goalCalc(g);
   if(!c.left)return"Goal reached!";
   if(!c.by)return`${$$(c.left)} to go. Pick a date to see how much to set aside.`;
   if(c.days<=0)return`${$$(c.left)} to go, and the date has passed.`;
+  if(g.auto&&+g.autoAmt>0){const n=Math.ceil(c.left/(+g.autoAmt)),fut=autoDates(g,addDays(today(),1),addDays(today(),3660)),done=fut[n-1];
+    const head=`${$$(c.saved)} saved, adding ${$$(+g.autoAmt)} ${autoWhen(g)}`;if(!done)return head;
+    const when=done.toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"});
+    if(!c.by)return`${head} · reaches the target around ${when}`;
+    return done<=c.by?`${head} · on track: reaches the target around ${when}`:`${head} · reaches the target around ${when}, after your date. Set aside ${$$(c.perMonth)} a month to make it.`}
   return`${$$(c.left)} to go · set aside ${$$(c.perMonth)} a month (about ${$$(c.perWeek)} a week)`}
 function goalPlanBtn(g){const c=goalCalc(g),line=(S.plan||[]).find(p=>p.goal===g.id);
   if(c.perMonth==null||!c.left)return line?`<span class="mute">In your plan at ${esc($$(+line.amount||0))}/month</span>`:"";
@@ -332,11 +359,16 @@ function goalPlanBtn(g){const c=goalCalc(g),line=(S.plan||[]).find(p=>p.goal===g
   return Math.abs((+line.amount||0)-amt)<0.01?`<span class="mute">In your plan at ${esc($$(amt))}/month</span>`:`<button type="button" class="btn sm" data-gplan="${esc(g.id)}">Update plan to ${esc($$(amt))}/month</button>`}
 function renderGoals(){const el=$("#goals"),L=S.goals||[],ids=L.map(g=>g.id).join("|");
   const fill=(row,g)=>{const c=goalCalc(g);row.querySelector(".bar i").style.width=(c.pct*100).toFixed(1)+"%";row.querySelector(".gst").textContent=goalStatus(g);
-    row.querySelector(".gpct").textContent=c.target?Math.round(c.pct*100)+"%":"";row.querySelector(".gact").innerHTML=goalPlanBtn(g);syncInputs(row,{name:g.name,target:g.target??"",by:isYMD(g.by)?g.by:"",saved:g.saved??""})};
+    row.querySelector(".gpct").textContent=c.target?Math.round(c.pct*100)+"%":"";row.querySelector(".gact").innerHTML=goalPlanBtn(g);
+    row.querySelector(".gauto").hidden=!g.auto;row.querySelector("[data-k=auto]").checked=!!g.auto;
+    row.querySelector(".svl").textContent=g.auto?"Saved so far ($), counts up":"Saved so far ($)";
+    syncInputs(row,{name:g.name,target:g.target??"",by:isYMD(g.by)?g.by:"",saved:g.auto?String(Math.round(goalSaved(g)*100)/100):(g.saved??""),autoAmt:g.autoAmt??"",autoDay:g.autoDay||"1"})};
   if(ids&&el.dataset.ids===ids){for(const g of L){const row=el.querySelector(`[data-g="${CSS.escape(g.id)}"]`);if(row)fill(row,g)}return}
   el.dataset.ids=ids;
   el.innerHTML=L.map(g=>`<div class="item" data-g="${esc(g.id)}">
-    <div class="flds"><label class="nm">Goal<input data-k="name" placeholder="Vacation, emergency fund…"></label><label>Target ($)<input data-k="target" type="number" min="0" step="0.01" inputmode="decimal"></label><label>By<input data-k="by" type="date"></label><label>Saved so far ($)<input data-k="saved" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
+    <div class="flds"><label class="nm">Goal<input data-k="name" placeholder="Vacation, emergency fund…"></label><label>Target ($)<input data-k="target" type="number" min="0" step="0.01" inputmode="decimal"></label><label>By<input data-k="by" type="date"></label><label><span class="svl">Saved so far ($)</span><input data-k="saved" type="number" min="0" step="0.01" inputmode="decimal"></label></div>
+    <label class="chk gchk"><input type="checkbox" data-k="auto"> Add to it automatically</label>
+    <div class="flds gauto" hidden><label>Amount each time ($)<input data-k="autoAmt" type="number" min="0" step="0.01" inputmode="decimal"></label><label>When<select data-k="autoDay">${(()=>{let o="";for(let d=1;d<=28;d++)o+=`<option value="${d}">${ordinal(d)} of each month</option>`;return o+`<option value="31">Last day of each month</option><option value="pay">Every payday</option>`})()}</select></label></div>
     <div class="bar"><i></i></div><div class="ifoot"><span class="gst"></span><span class="gpct mute"></span></div>
     <div class="ifoot"><span class="gact"></span><button class="lnk" data-xg="${esc(g.id)}">Remove</button></div></div>`).join("")||`<p class="mute">No goals yet. Add one to see how much to set aside.</p>`;
   for(const g of L){const row=el.querySelector(`[data-g="${CSS.escape(g.id)}"]`);if(row)fill(row,g)}}
@@ -444,7 +476,7 @@ const nameHit=(bill,desc)=>{const d=String(desc).toLowerCase().replace(/[^a-z0-9
 function median(a){const s=[...a].sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2}
 function cadence(dates){if(dates.length<2)return null;const ds=[...dates].sort(),gaps=[];for(let i=1;i<ds.length;i++)gaps.push(diff(parseYMD(ds[i]),parseYMD(ds[i-1])));
   const all=(lo,hi)=>gaps.every(g=>g>=lo&&g<=hi);
-  if(all(6,8))return"Weekly";if(all(13,15))return"Bi-Weekly";if(all(26,35))return"Monthly";if(all(84,98))return"Quarterly";if(all(355,375))return"Yearly";return null}
+  if(all(6,8))return"Weekly";if(all(13,15))return"Bi-Weekly";if(gaps.length>=2&&all(12,19))return"Twice a month";if(all(26,35))return"Monthly";if(all(84,98))return"Quarterly";if(all(355,375))return"Yearly";return null}
 function buildReview(txs,acct,endBal){
   const known=new Set(allTx().map(t=>t.id)),fresh=txs.filter(t=>!known.has(t.id)),dupes=txs.length-fresh.length;
   const dates=txs.map(t=>t.date).sort(),from=parseYMD(dates[0]),to=parseYMD(dates[dates.length-1]),R={acct,txs:fresh,dupes,from,to,items:[]};
@@ -483,7 +515,8 @@ function buildReview(txs,acct,endBal){
   const ig=new Map();for(const t of ins.filter(t=>!usedIn.has(t.id))){const k=merchantKey(t.desc);if(!ig.has(k))ig.set(k,[]);ig.get(k).push(t)}
   for(const[k,g]of ig){if(g.length<2||/transfer|zelle|venmo|refund|interest/i.test(k))continue;const amts=g.map(t=>t.amount),med=median(amts);if((Math.max(...amts)-Math.min(...amts))/med>0.25)continue;
     const freq=cadence(g.map(t=>t.date));if(!freq)continue;const last=g.map(t=>t.date).sort().pop();
-    R.items.push({kind:"newincome",on:false,inc:{id:uid(),name:titleCase(k),freq,amount:Math.round(med*100)/100,anchor:last,order:S.income.length+1},text:`Repeating deposit from ${titleCase(k)}: ${$$(med)} ${freq.toLowerCase()} → add it as income`})}
+    const pd=freq==="Twice a month"?[...new Set(g.map(t=>{const d=parseYMD(t.date).getDate();return d>=28?31:d<=17&&d>=13?15:d}))].sort((a,b)=>a-b).slice(0,2):null;
+    R.items.push({kind:"newincome",on:false,inc:{id:uid(),name:titleCase(k),freq,amount:Math.round(med*100)/100,anchor:last,...(pd?{payDays:pd.length===2?pd:[15,31],weekend:"before"}:{}),order:S.income.length+1},text:`Repeating deposit from ${titleCase(k)}: ${$$(med)} ${freq.toLowerCase()} → add it as income`})}
   // 4. balance: what the site expected vs what the bank shows
   R.endBal=endBal;R.endDate=to;
   const p=projection(to);R.projected=p&&p.start<to?p.final:null;
@@ -576,7 +609,7 @@ function planSpent(){const links=S.settings.catPlan||{},out={},t=today(),mk=ymd(
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=25";
+import { firebaseConfig } from "./firebase-config.js?v=27";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -736,7 +769,14 @@ function rowEdit(col,attr){return e=>{const row=e.target.closest(`[${attr}]`),k=
   const x=(S[col]||[]).find(y=>y.id===row.getAttribute(attr));if(!x)return;const v=e.target.value;
   const numeric=["target","saved","balance","payment","apr","day"].includes(k);
   put(col,{...x,[k]:numeric?num(v):(k==="by"||k==="asOf")?(isYMD(v)?v:null):v})}}
-$("#goals").addEventListener("change",rowEdit("goals","data-g"));
+$("#goals").addEventListener("change",e=>{const row=e.target.closest("[data-g]"),k=e.target.dataset.k;if(!row||!k)return;
+  const g=(S.goals||[]).find(y=>y.id===row.dataset.g);if(!g)return;const now=Math.round(goalSaved(g)*100)/100,t=ymd(today());
+  if(k==="auto"){if(e.target.checked){const line=(S.plan||[]).find(p=>p.goal===g.id),c=goalCalc(g);
+      put("goals",{...g,auto:true,saved:now,autoFrom:t,autoDay:g.autoDay||"1",autoAmt:g.autoAmt??(line?+line.amount:(c.perMonth?Math.round(c.perMonth*100)/100:null))})}
+    else put("goals",{...g,auto:false,saved:now});return}
+  if(k==="saved")return put("goals",{...g,saved:num(e.target.value),...(g.auto?{autoFrom:t}:{})});
+  if(k==="autoAmt"||k==="autoDay")return put("goals",{...g,saved:now,autoFrom:t,[k]:k==="autoAmt"?num(e.target.value):e.target.value});
+  rowEdit("goals","data-g")(e)});
 $("#debts").addEventListener("change",rowEdit("debts","data-d"));
 $("#addGoal").onclick=()=>{put("goals",{id:uid(),name:"",target:null,by:null,saved:null,order:(S.goals||[]).length+1});const r=$("#goals .item:last-child input");if(r)r.focus()};
 $("#addDebt").onclick=()=>{put("debts",{id:uid(),name:"",balance:null,asOf:ymd(today()),payment:null,day:null,apr:null,bill:"",order:(S.debts||[]).length+1});const r=$("#debts .item:last-child input");if(r)r.focus()};
@@ -856,8 +896,10 @@ $("#income").addEventListener("change",e=>{const row=e.target.closest("[data-i]"
   if(k==="amount")patch={amount:num(v)};
   else if(k==="wday")patch={anchor:ymd(addDays(t,-((t.getDay()-(+v)+7)%7)))};
   else if(k==="dom"){const d=Math.min(31,Math.max(1,Math.round(+v)||1));patch={payDom:d}}
+  else if(k==="pd1"||k==="pd2"){const ds=(Array.isArray(i.payDays)&&i.payDays.length?i.payDays:[15,31]).map(Number);ds[k==="pd1"?0:1]=+v;patch={payDays:ds}}
+  else if(k==="wknd")patch={weekend:v}
   else if(k==="anchor"){if(!v)return;patch={anchor:v}}
-  else if(k==="freq")patch={freq:v,anchor:i.anchor||S.settings.anchor||DEFAULTS.anchor};
+  else if(k==="freq")patch={freq:v,anchor:i.anchor||S.settings.anchor||DEFAULTS.anchor,...(v==="Twice a month"&&!Array.isArray(i.payDays)?{payDays:[15,31],weekend:i.weekend||"before"}:{})};
   else patch={[k]:v};
   put("income",{...i,...patch})});
 $("#income").addEventListener("click",e=>{const x=e.target.closest("[data-x]");if(!x)return;

@@ -210,6 +210,13 @@ Add a goal with what you want (**Target**), when (**By**), and how much you've *
 - a progress bar and percentage
 - how much is left, and how much to set aside **per month** (and about per week) to get there on time
 
+**Add to it automatically:** tick this, and the goal's saved amount counts up by itself.
+- **Amount each time:** starts with the amount the goal needs per month, or its plan line's amount.
+- **When:** a day of the month (1st through 28th, or the last day), or **every payday**.
+- It adds that amount on each of those dates from the day you turned it on, and stops at the target.
+- The goal shows the date you'll reach the target at that pace, and whether that's in time for your **By** date.
+- If the real number drifts (you skipped a month or added extra), type the correct **Saved so far** and it counts up from there.
+
 Click **Add to plan** to put that monthly amount into your plan as its own line. If the numbers change later, the button offers to update it. Update **Saved so far** as you go.
 
 ---
@@ -233,8 +240,11 @@ Each income entry has its own schedule, so people paid on different schedules ca
 |---|---|
 | Weekly | The day of the week, such as Friday |
 | Bi-Weekly | Any recent payday. It repeats every 14 days from there. |
-| Monthly | The day of the month. In shorter months, a later day falls on the month's last day. |
+| Twice a month | Two days of the month, such as the 15th and the last day. "Last day" follows the month: the 28th, 29th, 30th or 31st. |
+| Monthly | The day of the month, or the last day. |
 | Quarterly / Yearly | One payday. It repeats every 3 or 12 months. |
+
+For twice-a-month and monthly pay, **If it's on a weekend** sets what happens when a payday falls on a Saturday or Sunday: **Paid the Friday before** (most employers), **Paid the Monday after**, or **No change**.
 
 Under each entry you'll see its schedule and next payday, such as "Paid every other Friday · next Fri, Dec 11". Enter **Per paycheck** as the take-home amount of a single paycheck. Use **Add income** for another person or job, and **Remove** (click twice) to delete one.
 
