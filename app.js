@@ -609,7 +609,7 @@ function planSpent(){const links=S.settings.catPlan||{},out={},t=today(),mk=ymd(
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=27";
+import { firebaseConfig } from "./firebase-config.js?v=30";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -622,7 +622,7 @@ function saveLocal(){if(mode==="local")try{localStorage.setItem(LS,JSON.stringif
 const ref={col:c=>api.collection(fs,"budgets",active,c),doc:(c,id)=>api.doc(fs,"budgets",active,c,id),home:()=>api.doc(fs,"budgets",active)};
 async function put(col,obj){
   const arr=S[col]||(S[col]=[]),i=arr.findIndex(x=>x.id===obj.id);
-  if(i<0)arr.push(obj);else arr[i]=obj;render();saveLocal();
+  if(i<0)arr.push(obj);else arr[i]=obj;if(me&&active===me.uid)ownEmpty=false;render();saveLocal();
   if(mode==="db")try{await api.setDoc(ref.doc(col,obj.id),clean(obj))}catch(e){fail(e)}}
 async function remove(col,id){
   S[col]=(S[col]||[]).filter(x=>x.id!==id);render();saveLocal();
@@ -650,7 +650,7 @@ function useLocal(note){stop();me=null;active=null;meta=null;budgets=[];invites=
 const others=()=>meta?Object.entries(meta.people||{}).filter(([k])=>k!==me.uid).map(([,p])=>p.email):[];
 function label(){if(!meta)return"Loading your bills…";
   const o=others();
-  return active===me.uid?(o.length?`Your budget · shared with ${o.join(", ")}`:"Your budget · synced to your Google account")
+  return active===me.uid?(o.length?`Your budget · shared with ${o.join(", ")}`:"Your budget · synced to your account")
     :`${meta.name||"Shared budget"} · shared with you by ${(meta.people&&meta.people[meta.owner]||{}).email||"its owner"}`}
 function openBudget(id){
   stop("bills","income","plan","goals","debts","tx","home");active=id;meta=null;mode="loading";S={bills:[],income:[],plan:[],goals:[],debts:[],tx:[],settings:{...DEFAULTS}};spM=null;render();
@@ -664,13 +664,19 @@ function openBudget(id){
   subs.income=api.onSnapshot(ref.col("income"),s=>{S.income=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));ready("income")},lost);
   subs.home=api.onSnapshot(ref.home(),s=>{if(!s.exists()){if(active!==me.uid)return openBudget(me.uid)}
     meta=s.data()||{};S.settings={...DEFAULTS,...(meta.settings||{})};ready("home")},lost)}
+/* someone's own budget is hidden while it's completely empty and they're on another budget */
+let ownEmpty=null;
+async function checkOwnEmpty(){if(!me||budgets.length<2||!budgets.some(b=>b.id===me.uid)){ownEmpty=null;return}
+  try{const res=await Promise.all(["bills","income","plan","goals","debts","tx"].map(c=>api.getDocs(api.query(api.collection(fs,"budgets",me.uid,c),api.limit(1)))));ownEmpty=res.every(r=>r.empty)}
+  catch(e){ownEmpty=false}}
+const visibleBudgets=()=>budgets.filter(b=>!(me&&b.id===me.uid&&ownEmpty&&budgets.length>1));
 function pickDefault(){
   let saved=null;try{saved=localStorage.getItem("household-budget-active-"+me.uid)}catch(e){}
-  const pick=budgets.find(b=>b.id===saved)||budgets.find(b=>b.owner!==me.uid)||budgets.find(b=>b.id===me.uid);
+  const vis=visibleBudgets(),pick=vis.find(b=>b.id===saved)||vis.find(b=>b.owner!==me.uid)||budgets.find(b=>b.id===me.uid);
   if(pick)openBudget(pick.id)}
 
 async function signedIn(u){
-  me={uid:u.uid,email:(u.email||"").toLowerCase(),name:u.displayName||u.email||"Me"};
+  me={uid:u.uid,email:(u.email||"").toLowerCase(),name:u.displayName||titleCase(String(u.email||"Me").split("@")[0].replace(/[._-]+/g," ")),verified:!!u.emailVerified,google:(u.providerData||[]).some(p=>p.providerId==="google.com")};
   mode="loading";render();renderAccount();
   const own=api.doc(fs,"budgets",me.uid);
   try{const snap=await api.getDoc(own);
@@ -679,20 +685,56 @@ async function signedIn(u){
   catch(e){console.error(e);return useLocal(`Couldn't open your saved budget (${e.code||e.message}), so this is the copy saved in this browser.`)}
   subs.list=api.onSnapshot(api.query(api.collection(fs,"budgets"),api.where("members","array-contains",me.uid)),s=>{
     budgets=s.docs.map(d=>({id:d.id,...d.data()}));
-    if(!active||!budgets.find(b=>b.id===active))pickDefault();renderAccount()},e=>fail(e,"listing your budgets"));
-  if(me.email&&u.emailVerified)subs.inv=api.onSnapshot(api.query(api.collection(fs,"budgets"),api.where("invited","array-contains",me.email)),s=>{
+    checkOwnEmpty().then(()=>{if(!active||!budgets.find(b=>b.id===active)||(active===me.uid&&ownEmpty&&visibleBudgets().length))pickDefault();renderAccount()})},e=>fail(e,"listing your budgets"));
+  watchInvites()}
+/* invites can only be read once the email address is verified (the security rules check it) */
+function watchInvites(){stop("inv");if(!me||!me.email||!me.verified)return;
+  subs.inv=api.onSnapshot(api.query(api.collection(fs,"budgets"),api.where("invited","array-contains",me.email)),s=>{
     invites=s.docs.map(d=>({id:d.id,...d.data()}));renderAccount()},()=>{})}
 
+/* ---------- sign-in window: Google, or email and password ---------- */
+let authApi=null,authMode="signin";
+const AUTH_ERR={"auth/invalid-email":"That email address doesn't look right.","auth/missing-password":"Enter a password.","auth/weak-password":"Use a password with at least 6 characters.",
+  "auth/email-already-in-use":"There's already an account with this email. Sign in instead, or use Continue with Google if that's how it was made.",
+  "auth/invalid-credential":"Email or password is incorrect.","auth/wrong-password":"Email or password is incorrect.","auth/user-not-found":"There's no account with that email. Create one instead.",
+  "auth/too-many-requests":"Too many tries. Wait a few minutes and try again.","auth/network-request-failed":"Couldn't connect. Check your internet connection.",
+  "auth/operation-not-allowed":"Email sign-in isn't switched on for this site yet. The site owner needs to enable Email/Password in Firebase.",
+  "auth/popup-blocked":"Your browser blocked the Google window. Allow pop-ups for this site and try again."};
+const authErr=e=>AUTH_ERR[e&&e.code]||`Something went wrong (${(e&&(e.code||e.message))||"unknown"}).`;
+function openAuth(m){authMode=m;paintAuth();$("#authMsg").textContent="";$("#authMsg").className="";$("#authDlg").showModal();setTimeout(()=>$("#authEmail").focus(),50)}
+function paintAuth(){const c=authMode==="create";$("#authT").textContent=c?"Create an account":"Sign in";
+  $("#authGo").textContent=c?"Create account":"Sign in";$("#authPw").autocomplete=c?"new-password":"current-password";
+  $("#authSwitch").innerHTML=c?`Already have an account? <button type="button" class="lnk" data-am="signin">Sign in</button>`:`New here? <button type="button" class="lnk" data-am="create">Create an account</button>`;
+  $("#authForgot").hidden=c;$("#authPwHint").hidden=!c}
+const authSay=(t,ok)=>{$("#authMsg").textContent=t;$("#authMsg").className=ok?"ok":"neg"};
+$("#authDlg").addEventListener("click",e=>{const m=e.target.closest("[data-am]");if(m){authMode=m.dataset.am;paintAuth();$("#authMsg").textContent=""}});
+$("#authClose").onclick=()=>$("#authDlg").close();
+$("#authShow").onchange=e=>{$("#authPw").type=e.target.checked?"text":"password"};
+$("#authGoogle").onclick=async()=>{if(!authApi)return;try{await authApi.auth.signInWithPopup(authApi.authObj,authApi.provider);$("#authDlg").close()}catch(e){if(!/popup-closed|cancelled-popup/.test(e.code||""))authSay(authErr(e))}};
+$("#authForm").addEventListener("submit",async e=>{e.preventDefault();if(!authApi)return;const em=$("#authEmail").value.trim(),pw=$("#authPw").value,A=authApi.auth,btn=$("#authGo");
+  btn.disabled=true;try{
+    if(authMode==="create"){const cr=await A.createUserWithEmailAndPassword(authApi.authObj,em,pw);try{await A.sendEmailVerification(cr.user)}catch(err){}}
+    else await A.signInWithEmailAndPassword(authApi.authObj,em,pw);
+    $("#authPw").value="";$("#authDlg").close()}catch(err){authSay(authErr(err))}finally{btn.disabled=false}});
+$("#authForgot").onclick=async()=>{const em=$("#authEmail").value.trim();if(!em)return authSay("Type your email above first, then click Forgot password.");
+  try{await authApi.auth.sendPasswordResetEmail(authApi.authObj,em);authSay(`If there's an account for ${em}, a reset link is on its way. Check your inbox and spam folder.`,true)}catch(err){authSay(authErr(err))}};
+/* a reminder bar until an email-and-password account confirms its address */
+function renderVerify(){const el=$("#verifyBar");if(!me||me.verified||me.google){el.hidden=true;return}el.hidden=false;
+  el.innerHTML=`<span><b>Check your inbox</b> to confirm ${esc(me.email)}. Until then you can use your own budget, but can't join budgets shared with you.</span><span style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn sm" id="vDone">I've confirmed it</button><button type="button" class="btn sm" id="vResend">Resend email</button></span>`;
+  $("#vDone").onclick=async()=>{const u=authApi.authObj.currentUser;if(!u)return;await u.reload();await u.getIdToken(true);
+    if(authApi.authObj.currentUser.emailVerified){me.verified=true;renderVerify();watchInvites()}else $("#vDone").textContent="Not confirmed yet. Try again"};
+  $("#vResend").onclick=async()=>{try{await authApi.auth.sendEmailVerification(authApi.authObj.currentUser);$("#vResend").textContent="Sent"}catch(e){$("#vResend").textContent=e.code==="auth/too-many-requests"?"Wait a bit, then retry":"Couldn't send"}}}
+
 /* ---------- account bar, invites, sharing ---------- */
-function renderAccount(){
+function renderAccount(){renderVerify();
   $("#who").textContent=me?me.email:"";$("#signOut").hidden=!me;$("#signIn").hidden=!!me||!api;$("#shareBtn").hidden=!me||!meta;
-  const pickEl=$("#budgetPick");pickEl.hidden=!me||budgets.length<2;
-  pickEl.innerHTML=budgets.map(b=>`<option value="${esc(b.id)}"${b.id===active?" selected":""}>${esc(b.id===me?.uid?"My budget":(b.name||"Shared budget"))}</option>`).join("");
+  const pickEl=$("#budgetPick"),vis=me?visibleBudgets():[];pickEl.hidden=!me||vis.length<2;
+  pickEl.innerHTML=vis.map(b=>`<option value="${esc(b.id)}"${b.id===active?" selected":""}>${esc(b.id===me?.uid?"My budget":(b.name||"Shared budget"))}</option>`).join("");
   $("#invites").innerHTML=invites.map(b=>`<div class="invite"><span><b>${esc(b.name||"A budget")}</b> was shared with you by ${esc((b.people&&b.people[b.owner]||{}).email||"someone")}.</span><span style="display:flex;gap:8px"><button class="btn solid" data-join="${esc(b.id)}">Join</button><button class="btn" data-decline="${esc(b.id)}">No thanks</button></span></div>`).join("")}
 async function join(id){try{await api.updateDoc(api.doc(fs,"budgets",id),{members:api.arrayUnion(me.uid),invited:api.arrayRemove(me.email),[`people.${me.uid}`]:{email:me.email,name:me.name}});openBudget(id)}catch(e){fail(e)}}
 async function decline(id){try{await api.updateDoc(api.doc(fs,"budgets",id),{invited:api.arrayRemove(me.email)})}catch(e){fail(e)}}
 const siteUrl=()=>location.origin+location.pathname;
-function inviteText(email){return `I shared our budget with you: ${siteUrl()}\nSign in with Google using ${email} and click Join.`}
+function inviteText(email){return `I shared our budget with you: ${siteUrl()}\nSign in (with Google, or create an account with email and password) using ${email}, then click Join.`}
 function renderShare(){
   if(!$("#shareDlg").open||!meta)return;
   const people=Object.entries(meta.people||{});
@@ -734,8 +776,8 @@ $("#budgetPick").addEventListener("change",e=>openBudget(e.target.value));
     api={...auth,...store};
     const fbApp=app.initializeApp(firebaseConfig),authObj=auth.getAuth(fbApp);fs=store.getFirestore(fbApp);
     const provider=new auth.GoogleAuthProvider();provider.setCustomParameters({prompt:"select_account"});
-    $("#signIn").onclick=async()=>{try{await auth.signInWithPopup(authObj,provider)}catch(e){
-      if(!/popup-closed|cancelled-popup/.test(e.code||""))$("#status").textContent="Sign-in didn't finish: "+(e.code||e.message)}};
+    authApi={auth,authObj,provider};
+    $("#signIn").onclick=()=>openAuth("signin");
     $("#signOut").onclick=()=>auth.signOut(authObj);
     renderAccount();
     auth.onAuthStateChanged(authObj,u=>u?signedIn(u):useLocal());

@@ -39,7 +39,12 @@ Want to look around first? On an empty budget, click **Try example bills**.
 
 ## Signing in
 
-Click **Sign in with Google** in the top-right corner to save your budget to your account. You can then open it from any device.
+Click **Sign in** (top-right) to save the budget to your account. You can sign in two ways:
+
+- **Continue with Google**, or
+- **Email and password:** choose **Create an account**, enter any email address (it doesn't need to be Gmail) and a password of at least 6 characters. You'll get an email with a link to confirm your address. Click it, then click **I've confirmed it** on the site. Until you confirm, you can use your own budget but can't join one that's been shared with you. **Forgot password?** emails you a reset link.
+
+After signing in:
 
 - Signing in gives you your own budget, which only you can see until you share it.
 - If you already set up a budget before signing in, a button offers to copy it into your account.
@@ -52,9 +57,9 @@ Click **Sign out** to go back to the budget saved in the browser.
 ## Sharing a budget
 
 1. Sign in and click **Share**.
-2. Type the other person's Google email and click **Share**.
+2. Type the email address they sign in with (Google or email and password) and click **Share**.
 3. The site can't send email itself, so it gives you an invite message. Use **Copy message** or **Open in email** to send it.
-4. When they open the site and sign in with that email, they'll see a notice with **Join** and **No thanks** buttons.
+4. When they open the site and sign in with that email, they'll see a notice with **Join** and **No thanks** buttons. If they're new, they can create an account with that email, confirm it, and the invite appears.
 
 Once they join, you both see the same budget, and changes show up for each other within a second or two. Everyone on a budget can edit it and invite others.
 
@@ -64,7 +69,7 @@ In the **Share** window you can also:
 - remove someone from the budget (the owner can't be removed)
 - **Leave** a budget someone else shared with you
 
-If you're on more than one budget, a menu in the top-right corner switches between them.
+If you're on more than one budget, a menu in the top-right corner switches between them. When you join someone's budget, your own budget stays hidden as long as it's empty, so you only see the shared one.
 
 ---
 
