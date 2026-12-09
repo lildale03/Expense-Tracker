@@ -79,20 +79,43 @@ function planColorMap(){const m={},used=new Set((S.plan||[]).map(p=>validColor(p
   (S.plan||[]).forEach((p,i)=>{let c=validColor(p.color);if(!c){c=(PALETTE.find(x=>!used.has(x[0]))||PALETTE[i%PALETTE.length])[0];used.add(c)}m[p.id]=c});return m}
 function randomUnused(extraUsed=[]){const used=new Set([...Object.values(planColorMap()),...extraUsed]);
   const free=PALETTE.map(x=>x[0]).filter(c=>!used.has(c));const pool=free.length?free:PALETTE.map(x=>x[0]);return pool[Math.floor(Math.random()*pool.length)]}
+/* chart drill-down: [] = all income, ["bills"] = bills by category, ["bills",cat] = bills in a category, ["plan",id] = a plan line */
+let drill=[],drillAnim=false;
+const CAT_ORDER=[0,5,10,2,8,12,6,1,4,9,13,7,11,3],catColor=i=>PALETTE[CAT_ORDER[i%CAT_ORDER.length]][0];
+function chartLevel(t){
+  const billCat=b=>(b.category||"").trim()||"Uncategorized",act=S.bills.filter(b=>!b.paused&&monthly(b.freq,b.amount)>0);
+  if(drill[0]==="bills"&&drill[1]==null){const by={};for(const b of act){const c=billCat(b);by[c]=(by[c]||0)+monthly(b.freq,b.amount)}
+    const parts=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v],i)=>[c,v,catColor(i),"cat:"+c]);
+    return{parts,whole:t.exp,crumbs:["Bills"],title:"Bills by category",center:"Bills",centerAmt:t.exp,note:"Click a category to see its bills."}}
+  if(drill[0]==="bills"){const c=drill[1],list=act.filter(b=>billCat(b)===c).sort((a,b)=>monthly(b.freq,b.amount)-monthly(a.freq,a.amount)),tot=list.reduce((s,b)=>s+monthly(b.freq,b.amount),0);
+    const cats=[...new Set(act.map(billCat))].sort((x,y)=>act.filter(b=>billCat(b)===y).reduce((s,b)=>s+monthly(b.freq,b.amount),0)-act.filter(b=>billCat(b)===x).reduce((s,b)=>s+monthly(b.freq,b.amount),0));
+    const base=catColor(Math.max(0,cats.indexOf(c)));
+    return{parts:list.map((b,i)=>[b.name||"Untitled",monthly(b.freq,b.amount),`color-mix(in srgb,${base} ${Math.max(28,100-i*(72/Math.max(1,list.length-1)))}%,var(--bg))`]),whole:tot,crumbs:["Bills",c],title:`${c} bills`,center:c,centerAmt:tot,note:list.some(b=>b.freq!=="Monthly")?"Non-monthly bills are shown as their monthly share.":""}}
+  if(drill[0]==="plan"){const p=t.plan.find(x=>x.id===drill[1]);if(!p){drill=[];return chartLevel(t)}
+    const sp=planSpent()[p.id]||0,left=Math.max(0,p.value-sp),over=Math.max(0,sp-p.value);
+    const parts=[["Spent this month",sp,p.color],[over?"Over by":"Left this month",over||left,over?"#e5484d":`color-mix(in srgb,${p.color} 25%,var(--bg))`]];
+    return{parts,whole:sp+left+over,crumbs:[p.name||"Plan line"],title:`${p.name||"Plan line"} this month`,center:p.name||"Plan",centerAmt:p.value,note:"Spending comes from imported transactions in the categories linked to this line."}}
+  const sp=planSpent(),parts=[["Bills",t.exp,"var(--billc)","bills"],...t.plan.map(p=>[p.name||"Untitled",p.value,p.color,p.id in sp?"plan:"+p.id:null])];
+  if(t.unplanned>0)parts.push(["Not planned yet",t.unplanned,chartMode==="pie"?"color-mix(in srgb,var(--ink) 9%,var(--bg))":"transparent",null]);
+  return{parts,whole:Math.max(t.inc,parts.reduce((s,p)=>s+p[1],0)),crumbs:[],center:"Monthly income",centerAmt:t.inc,note:t.exp>0?"Click Bills to break it down.":""}}
+function goDrill(key){if(key==="bills")drill=["bills"];else if(key.startsWith("cat:"))drill=["bills",key.slice(4)];else if(key.startsWith("plan:"))drill=["plan",key.slice(5)];drillAnim=true;renderSummary()}
 function renderSummary(){
   const t=totals();
   $("#funEach").textContent=$$(t.extra);
-  const parts=[["Bills",t.exp,"var(--billc)"],...t.plan.map(p=>[p.name||"Untitled",p.value,p.color])];
-  if(t.unplanned>0)parts.push(["Not planned yet",t.unplanned,chartMode==="pie"?"color-mix(in srgb,var(--ink) 9%,var(--bg))":"transparent"]);
-  const whole=Math.max(t.inc,parts.reduce((s,p)=>s+p[1],0))||1;
-  const shown=parts.filter(p=>p[1]>0),isPie=chartMode==="pie";
+  const lvl=chartLevel(t),parts=lvl.parts,isPie=chartMode==="pie",anim=drillAnim;drillAnim=false;
+  const whole=lvl.whole||1,shown=parts.filter(p=>p[1]>0);
   $("#chartwrap").classList.toggle("pie",isPie);$("#split").hidden=isPie;$("#pie").hidden=!isPie;
   for(const b of document.querySelectorAll("#chartSeg [data-chart]"))b.setAttribute("aria-pressed",b.dataset.chart===chartMode);
+  $("#chartCrumb").innerHTML=drill.length?[`<button type="button" class="lnk" data-crumb="0">All income</button>`,...lvl.crumbs.map((c,i)=>i===lvl.crumbs.length-1?`<b>${esc(c)}</b>`:`<button type="button" class="lnk" data-crumb="${i+1}">${esc(c)}</button>`)].join(' <span class="mute">›</span> '):"";
+  $("#chartLbl").textContent=drill.length?lvl.title:"Where the month's income goes";
+  const dd=p=>p[3]?` data-drill="${esc(p[3])}" tabindex="0" role="button" aria-label="Show ${esc(p[0])}"`:"";
   if(isPie){const R=70,C=2*Math.PI*R,gap=shown.length>1?1.5:0;let off=0;
-    const segs=shown.map(p=>{const len=p[1]/whole*C,seg=`<circle r="${R}" cx="90" cy="90" fill="none" stroke="${p[2]}" stroke-width="30" stroke-dasharray="${Math.max(0,len-gap).toFixed(2)} ${(C-Math.max(0,len-gap)).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)"><title>${esc(p[0])}: ${esc($$(p[1]))}</title></circle>`;off+=len;return seg}).join("");
-    $("#pie").innerHTML=`<svg viewBox="0 0 180 180">${segs}<text x="90" y="84" text-anchor="middle" class="pieC1">Monthly income</text><text x="90" y="108" text-anchor="middle" class="pieC2 num">${esc("$"+Math.round(t.inc).toLocaleString("en-US"))}</text></svg>`}
-  else $("#split").innerHTML=shown.map(p=>`<div style="width:${(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("");
-  $("#legend").innerHTML=parts.map(p=>`<span><i style="background:${p[2]}"></i>${esc(p[0])} <span class="v"><b class="num">${esc($$(p[1]))}</b>${isPie&&whole?` <span class="mute">${Math.round(p[1]/whole*100)}%</span>`:""}</span></span>`).join("");
+    const segs=shown.map(p=>{const len=Math.max(0,p[1]/whole*C-gap),seg=`<circle class="${p[3]?"dr":""}"${dd(p)} r="${R}" cx="90" cy="90" fill="none" stroke="${p[2]}" stroke-width="30" stroke-dasharray="${anim?`0 ${C.toFixed(2)}`:`${len.toFixed(2)} ${(C-len).toFixed(2)}`}" data-to="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)"><title>${esc(p[0])}: ${esc($$(p[1]))}</title></circle>`;off+=p[1]/whole*C;return seg}).join("");
+    $("#pie").innerHTML=`<svg viewBox="0 0 180 180">${segs}<text x="90" y="84" text-anchor="middle" class="pieC1">${esc(lvl.center)}</text><text x="90" y="108" text-anchor="middle" class="pieC2 num">${esc("$"+Math.round(lvl.centerAmt).toLocaleString("en-US"))}</text></svg>`}
+  else $("#split").innerHTML=shown.map(p=>`<div class="${p[3]?"dr":""}"${dd(p)} style="width:${anim?0:(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" data-to="${(p[1]/whole*100).toFixed(2)}%" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("");
+  if(anim)requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const c of document.querySelectorAll("#pie circle[data-to]"))c.setAttribute("stroke-dasharray",c.dataset.to);for(const d of document.querySelectorAll("#split div[data-to]"))d.style.width=d.dataset.to}));
+  $("#legend").innerHTML=parts.map(p=>{const inner=`<i style="background:${p[2]}"></i>${esc(p[0])} <span class="v"><b class="num">${esc($$(p[1]))}</b>${(isPie||drill.length)&&whole?` <span class="mute">${Math.round(p[1]/whole*100)}%</span>`:""}</span>`;
+    return p[3]?`<button type="button" class="lg dr" data-drill="${esc(p[3])}" title="Show ${esc(p[0])}">${inner}<span class="chev" aria-hidden="true">›</span></button>`:`<span>${inner}</span>`}).join("")+(lvl.note?`<span class="mute lgnote">${esc(lvl.note)}</span>`:"");
   $("#stats").innerHTML=[["Monthly income",t.inc],["Monthly bills",t.exp],["Planned",t.planned],["Not planned yet",t.unplanned]].map(([l,v])=>`<div><b class="num${v<0?" neg":""}">${esc($$(v))}</b><span>${l}</span></div>`).join("");
   let a="";
   if(!S.bills.length&&!S.income.length&&mode!=="loading")a+=`<div class="alert" style="background:var(--bg);border:1.5px solid var(--ink)"><b>New here?</b> Add your take-home pay under Income at the bottom, then add your bills. ${mode==="local"?"Everything stays in this browser unless you sign in.":"Changes save to your account automatically."}</div>`;
@@ -531,7 +554,7 @@ function planSpent(){const links=S.settings.catPlan||{},out={},t=today(),mk=ymd(
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=21";
+import { firebaseConfig } from "./firebase-config.js?v=23";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -673,6 +696,10 @@ $("#plan").addEventListener("click",e=>{const x=e.target.closest("[data-xp]"),l=
   if(l){put("plan",{id:"savings",name:"Savings",amount:+S.settings.savings,unit:"$",color:randomUnused(),order:1});putSettings({savings:0})}
   if(!x)return;if(x.dataset.sure){remove("plan",x.dataset.xp)}else{x.dataset.sure=1;x.textContent="Tap again"}});
 
+$("#chartwrap").addEventListener("click",e=>{const d=e.target.closest("[data-drill]");if(d)goDrill(d.dataset.drill)});
+$("#chartwrap").addEventListener("keydown",e=>{const d=e.target.closest("[data-drill]");if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();goDrill(d.dataset.drill)}});
+$("#chartCrumb").addEventListener("click",e=>{const b=e.target.closest("[data-crumb]");if(!b)return;drill=drill.slice(0,+b.dataset.crumb===0?0:(drill[0]==="bills"?+b.dataset.crumb:0));drillAnim=true;renderSummary()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drill.length&&!document.querySelector("dialog[open]")&&!popFor){drill=drill.length>1&&drill[0]==="bills"?["bills"]:[];drillAnim=true;renderSummary()}});
 $("#chartSeg").addEventListener("click",e=>{const b=e.target.closest("[data-chart]");if(!b)return;chartMode=b.dataset.chart;
   try{localStorage.setItem("household-budget-chart",chartMode)}catch(err){}renderSummary()});
 

@@ -79,7 +79,7 @@ If you're on more than one budget, a menu in the top-right corner switches betwe
 | Planned | The total of the lines in your plan |
 | Not planned yet | Extra money that isn't assigned to anything |
 
-The chart shows the month's income split into bills, each plan line, and anything not planned yet. Use the **Bar / Pie** switch above it to pick a bar or a pie chart. The pie shows each part's percentage, and your choice is remembered on that device.
+The chart shows the month's income split into bills, each plan line, and anything not planned yet. Click a part of the chart, or its name in the legend, to break it down. **Bills** opens into your bill categories, a category opens into its individual bills, and a plan line linked to spending shows spent vs. left this month. Use the breadcrumb above the chart (**All income › Bills**) or press Escape to go back. Use the **Bar / Pie** switch above it to pick a bar or a pie chart. The pie shows each part's percentage, and your choice is remembered on that device.
 
 Notes appear under the totals when something needs a look: paused bills, active bills with no amount, bills that cost more than you earn, or a plan that adds up to more than your extra money.
 

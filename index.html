@@ -63,6 +63,12 @@ main{display:flex;flex-direction:column}.colL,.colR{display:contents}
 .chartH{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px;font-size:14px}
 .mseg.sm{margin:0}.mseg.sm button{min-height:36px;padding:0 14px;font-size:14px}
 .chartwrap .split{margin-top:10px}
+.crumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px;font-size:14px;min-height:0}.crumb:not(:empty){margin-top:8px}.crumb .lnk{min-height:30px;padding:0 2px}
+.split .dr{cursor:pointer}.split .dr:hover,.split .dr:focus-visible{filter:brightness(1.12);outline:2px solid var(--ink);outline-offset:1px}
+.donut circle.dr{cursor:pointer}.donut circle.dr:hover,.donut circle.dr:focus-visible{stroke-width:34;outline:none}
+.legend .lg{display:inline-flex;align-items:center;gap:0 5px;padding:2px 4px;margin:-2px -4px;border:0;background:none;font:inherit;color:inherit;cursor:pointer;border-radius:4px;text-align:left}
+.legend .lg:hover,.legend .lg:focus-visible{background:color-mix(in srgb,var(--ink) 8%,transparent)}
+.legend .chev{margin-left:2px;color:var(--mute);font-weight:700}.lgnote{font-size:12px}
 .chartwrap.pie{display:flex;align-items:center;gap:16px 28px;flex-wrap:wrap;margin-top:12px}
 .donut{flex:0 0 auto;width:clamp(170px,40cqi,220px);aspect-ratio:1}.donut svg{display:block;width:100%;height:100%}
 .donut circle{transition:stroke-dasharray .4s ease,stroke-dashoffset .4s ease}
@@ -158,7 +164,8 @@ table.tx select{min-height:34px;font-size:14px;padding:0 6px}
   <div>
     <div class="mute">Extra money each month, after bills</div>
     <div class="big num"><mark id="funEach">—</mark></div>
-    <div class="chartH"><span class="mute">Where the month's income goes</span><div class="mseg sm" id="chartSeg" role="group" aria-label="Chart type"><button type="button" data-chart="bar" aria-pressed="true">Bar</button><button type="button" data-chart="pie" aria-pressed="false">Pie</button></div></div>
+    <div class="chartH"><span class="mute" id="chartLbl">Where the month's income goes</span><div class="mseg sm" id="chartSeg" role="group" aria-label="Chart type"><button type="button" data-chart="bar" aria-pressed="true">Bar</button><button type="button" data-chart="pie" aria-pressed="false">Pie</button></div></div>
+    <div class="crumb" id="chartCrumb" aria-label="Chart level"></div>
     <div class="chartwrap" id="chartwrap">
       <div class="split" id="split" role="img" aria-label="Where monthly income goes"></div>
       <div class="donut" id="pie" role="img" aria-label="Where monthly income goes" hidden></div>
@@ -362,6 +369,6 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 </form></dialog>
 
 
-<script type="module" src="app.js?v=21"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>
