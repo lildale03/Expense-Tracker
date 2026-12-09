@@ -80,7 +80,7 @@ function planColorMap(){const m={},used=new Set((S.plan||[]).map(p=>validColor(p
 function randomUnused(extraUsed=[]){const used=new Set([...Object.values(planColorMap()),...extraUsed]);
   const free=PALETTE.map(x=>x[0]).filter(c=>!used.has(c));const pool=free.length?free:PALETTE.map(x=>x[0]);return pool[Math.floor(Math.random()*pool.length)]}
 /* chart drill-down: [] = all income, ["bills"] = bills by category, ["bills",cat] = bills in a category, ["plan",id] = a plan line */
-let drill=[],drillAnim=false;
+let drill=[],drillAnim=true;/* sweep on first load too */
 const CAT_ORDER=[0,5,10,2,8,12,6,1,4,9,13,7,11,3],catColor=i=>PALETTE[CAT_ORDER[i%CAT_ORDER.length]][0];
 function chartLevel(t){
   const billCat=b=>(b.category||"").trim()||"Uncategorized",act=S.bills.filter(b=>!b.paused&&monthly(b.freq,b.amount)>0);
@@ -102,17 +102,20 @@ function goDrill(key){if(key==="bills")drill=["bills"];else if(key.startsWith("c
 function renderSummary(){
   const t=totals();
   $("#funEach").textContent=$$(t.extra);
-  const lvl=chartLevel(t),parts=lvl.parts,isPie=chartMode==="pie",anim=drillAnim;drillAnim=false;
-  const whole=lvl.whole||1,shown=parts.filter(p=>p[1]>0);
+  const lvl=chartLevel(t),parts=lvl.parts,isPie=chartMode==="pie";
+  const whole=lvl.whole||1,shown=parts.filter(p=>p[1]>0),anim=drillAnim&&mode!=="loading"&&shown.length>0;if(anim)drillAnim=false;
+  /* one continuous sweep: each segment starts when the previous one ends; time is proportional to its size */
+  const SWEEP=900,timing=[];{let at=0;for(const p of shown){const d=Math.max(70,p[1]/whole*SWEEP);timing.push([d,at]);at+=d}}
+  const tr=(prop,i)=>anim?`transition:${prop} ${timing[i][0].toFixed(0)}ms linear ${timing[i][1].toFixed(0)}ms;`:"";
   $("#chartwrap").classList.toggle("pie",isPie);$("#split").hidden=isPie;$("#pie").hidden=!isPie;
   for(const b of document.querySelectorAll("#chartSeg [data-chart]"))b.setAttribute("aria-pressed",b.dataset.chart===chartMode);
   $("#chartCrumb").innerHTML=drill.length?[`<button type="button" class="lnk" data-crumb="0">All income</button>`,...lvl.crumbs.map((c,i)=>i===lvl.crumbs.length-1?`<b>${esc(c)}</b>`:`<button type="button" class="lnk" data-crumb="${i+1}">${esc(c)}</button>`)].join(' <span class="mute">›</span> '):"";
   $("#chartLbl").textContent=drill.length?lvl.title:"Where the month's income goes";
   const dd=p=>p[3]?` data-drill="${esc(p[3])}" tabindex="0" role="button" aria-label="Show ${esc(p[0])}"`:"";
   if(isPie){const R=70,C=2*Math.PI*R,gap=shown.length>1?1.5:0;let off=0;
-    const segs=shown.map(p=>{const len=Math.max(0,p[1]/whole*C-gap),seg=`<circle class="${p[3]?"dr":""}"${dd(p)} r="${R}" cx="90" cy="90" fill="none" stroke="${p[2]}" stroke-width="30" stroke-dasharray="${anim?`0 ${C.toFixed(2)}`:`${len.toFixed(2)} ${(C-len).toFixed(2)}`}" data-to="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)"><title>${esc(p[0])}: ${esc($$(p[1]))}</title></circle>`;off+=p[1]/whole*C;return seg}).join("");
+    const segs=shown.map((p,i)=>{const len=Math.max(0,p[1]/whole*C-gap),seg=`<circle class="${p[3]?"dr":""}"${dd(p)} style="${tr("stroke-dasharray",i)}" r="${R}" cx="90" cy="90" fill="none" stroke="${p[2]}" stroke-width="30" stroke-dasharray="${anim?`0 ${C.toFixed(2)}`:`${len.toFixed(2)} ${(C-len).toFixed(2)}`}" data-to="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 90 90)"><title>${esc(p[0])}: ${esc($$(p[1]))}</title></circle>`;off+=p[1]/whole*C;return seg}).join("");
     $("#pie").innerHTML=`<svg viewBox="0 0 180 180">${segs}<text x="90" y="84" text-anchor="middle" class="pieC1">${esc(lvl.center)}</text><text x="90" y="108" text-anchor="middle" class="pieC2 num">${esc("$"+Math.round(lvl.centerAmt).toLocaleString("en-US"))}</text></svg>`}
-  else $("#split").innerHTML=shown.map(p=>`<div class="${p[3]?"dr":""}"${dd(p)} style="width:${anim?0:(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" data-to="${(p[1]/whole*100).toFixed(2)}%" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("");
+  else $("#split").innerHTML=shown.map((p,i)=>`<div class="${p[3]?"dr":""}"${dd(p)} style="${tr("width",i)}width:${anim?0:(p[1]/whole*100).toFixed(2)}%;background:${p[2]}" data-to="${(p[1]/whole*100).toFixed(2)}%" title="${esc(p[0])}: ${esc($$(p[1]))}"></div>`).join("");
   if(anim)requestAnimationFrame(()=>requestAnimationFrame(()=>{for(const c of document.querySelectorAll("#pie circle[data-to]"))c.setAttribute("stroke-dasharray",c.dataset.to);for(const d of document.querySelectorAll("#split div[data-to]"))d.style.width=d.dataset.to}));
   $("#legend").innerHTML=parts.map(p=>{const inner=`<i style="background:${p[2]}"></i>${esc(p[0])} <span class="v"><b class="num">${esc($$(p[1]))}</b>${(isPie||drill.length)&&whole?` <span class="mute">${Math.round(p[1]/whole*100)}%</span>`:""}</span>`;
     return p[3]?`<button type="button" class="lg dr" data-drill="${esc(p[3])}" title="Show ${esc(p[0])}">${inner}<span class="chev" aria-hidden="true">›</span></button>`:`<span>${inner}</span>`}).join("")+(lvl.note?`<span class="mute lgnote">${esc(lvl.note)}</span>`:"");
@@ -554,7 +557,7 @@ function planSpent(){const links=S.settings.catPlan||{},out={},t=today(),mk=ymd(
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=23";
+import { firebaseConfig } from "./firebase-config.js?v=24";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -700,7 +703,7 @@ $("#chartwrap").addEventListener("click",e=>{const d=e.target.closest("[data-dri
 $("#chartwrap").addEventListener("keydown",e=>{const d=e.target.closest("[data-drill]");if(d&&(e.key==="Enter"||e.key===" ")){e.preventDefault();goDrill(d.dataset.drill)}});
 $("#chartCrumb").addEventListener("click",e=>{const b=e.target.closest("[data-crumb]");if(!b)return;drill=drill.slice(0,+b.dataset.crumb===0?0:(drill[0]==="bills"?+b.dataset.crumb:0));drillAnim=true;renderSummary()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&drill.length&&!document.querySelector("dialog[open]")&&!popFor){drill=drill.length>1&&drill[0]==="bills"?["bills"]:[];drillAnim=true;renderSummary()}});
-$("#chartSeg").addEventListener("click",e=>{const b=e.target.closest("[data-chart]");if(!b)return;chartMode=b.dataset.chart;
+$("#chartSeg").addEventListener("click",e=>{const b=e.target.closest("[data-chart]");if(!b)return;chartMode=b.dataset.chart;drillAnim=true;
   try{localStorage.setItem("household-budget-chart",chartMode)}catch(err){}renderSummary()});
 
 /* ---------- paid, projection, goals, debts: events ---------- */

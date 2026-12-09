@@ -59,7 +59,7 @@ main{display:flex;flex-direction:column}.colL,.colR{display:contents}
 .big mark{display:inline-block;max-width:100%}
 .big mark{background:var(--acc);color:var(--onacc);padding:0 .08em}
 .split{display:flex;gap:2px;height:44px;margin-top:22px;padding:3px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
-.split div{height:100%;border-radius:3px;transition:width .4s ease}
+.split div{height:100%;border-radius:3px;transition:width .4s ease;flex:0 1 auto}.split{gap:0!important}.split div+div{margin-left:2px}.split div[style*="width:0%"]{margin-left:0}
 .chartH{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:22px;font-size:14px}
 .mseg.sm{margin:0}.mseg.sm button{min-height:36px;padding:0 14px;font-size:14px}
 .chartwrap .split{margin-top:10px}
@@ -369,6 +369,6 @@ dialog form{padding:24px}.row2{display:flex;flex-wrap:wrap;gap:0 12px}.row2>labe
 </form></dialog>
 
 
-<script type="module" src="app.js?v=23"></script>
+<script type="module" src="app.js?v=24"></script>
 </body>
 </html>
