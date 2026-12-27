@@ -169,20 +169,35 @@ function renderPaycheck(){
   if(!calM)calM=new Date(t.getFullYear(),t.getMonth(),1);
   $("#calTitle").textContent=calM.toLocaleDateString("en-US",{month:"long",year:"numeric"});
   const start=addDays(calM,-calM.getDay()),lastDay=new Date(calM.getFullYear(),calM.getMonth()+1,0),end=addDays(lastDay,6-lastDay.getDay());
-  const evs=new Map(payEvents(start,end).map(e=>[+e.date,e]));
+  const evs=new Map(payEvents(start,end).map(e=>[+e.date,e])),spent=daySpending(ymd(start),ymd(end));
+  const spLine=k=>{const x=spent[k];if(!x)return"";const parts=[x.out?`Spent ${esc(shortMoney(x.out))}`:"",x.in?`+${esc(shortMoney(x.in))} in`:""].filter(Boolean).join(" · ");
+    return `<button type="button" class="cspent num" data-day="${k}" aria-label="Spending on ${esc(fmtD(parseYMD(k),{month:"long",day:"numeric"}))}">${parts}</button>`};
   let h=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>`<div class="dow">${d}</div>`).join("");
   for(let d=start;d<=end;d=addDays(d,1)){
     const ev=evs.get(+d),bills=billsOn(d),pay=!!ev,out=d.getMonth()!==calM.getMonth();
     const tot=bills.reduce((s,b)=>s+(+b.amount||0),0);
-    h+=`<div class="cell${out?" out":""}${pay?" pay":""}${sameDay(d,t)?" today":""}" aria-label="${esc(fmtD(d,{weekday:"long",month:"long",day:"numeric"}))}${pay?", payday for "+esc(who(ev)):""}${bills.length?`, ${bills.length} bill${bills.length>1?"s":""}`:""}"><span class="n">${d.getDate()}</span>${pay?`<span class="pd">Payday · ${esc(who(ev))}</span>`:""}${bills.map(b=>`<div class="chip${isPaid(b,d)?" paid":""}">${paidBtn(b,d)}<button type="button" class="cn" data-e="${esc(b.id)}">${esc(b.name)}<span class="num">${b.amount==null?"no amount":esc($$(b.amount))}</span></button></div>`).join("")}${tot?`<div class="tot num">${esc(shortMoney(tot))}</div>`:""}</div>`}
+    h+=`<div class="cell${out?" out":""}${pay?" pay":""}${sameDay(d,t)?" today":""}" aria-label="${esc(fmtD(d,{weekday:"long",month:"long",day:"numeric"}))}${pay?", payday for "+esc(who(ev)):""}${bills.length?`, ${bills.length} bill${bills.length>1?"s":""}`:""}"><span class="n">${d.getDate()}</span>${pay?`<span class="pd">Payday · ${esc(who(ev))}</span>`:""}${bills.map(b=>`<div class="chip${isPaid(b,d)?" paid":""}">${paidBtn(b,d)}<button type="button" class="cn" data-e="${esc(b.id)}">${esc(b.name)}<span class="num">${b.amount==null?"no amount":esc($$(b.amount))}</span></button></div>`).join("")}${spLine(ymd(d))}${tot?`<div class="tot num">${esc(shortMoney(tot))}</div>`:""}</div>`}
   $("#cal").innerHTML=h;
   // phone agenda: the month's paydays and bills, by date
   let ag="";
   for(let d=new Date(calM);d<=lastDay;d=addDays(d,1)){
     const ev=evs.get(+d);if(ev)ag+=`<div><span class="d">${esc(fmtD(d))}</span><b class="w">Payday · ${esc(who(ev))}</b><span class="a num">${esc($$(ev.total))}</span><span class="ckS"></span></div>`;
-    for(const b of billsOn(d))ag+=`<div class="${isPaid(b,d)?"paid":""}"><span class="d">${esc(fmtD(d))}</span><span class="w">${esc(b.name)}</span><span class="a num">${b.amount==null?"—":esc($$(b.amount))}</span>${paidBtn(b,d)}</div>`}
+    for(const b of billsOn(d))ag+=`<div class="${isPaid(b,d)?"paid":""}"><span class="d">${esc(fmtD(d))}</span><span class="w">${esc(b.name)}</span><span class="a num">${b.amount==null?"—":esc($$(b.amount))}</span>${paidBtn(b,d)}</div>`;
+    const x=spent[ymd(d)];if(x)ag+=`<div><span class="d">${esc(fmtD(d))}</span><button type="button" class="w lnk agsp" data-day="${ymd(d)}">Spending · ${x.n} item${x.n>1?"s":""}</button><span class="a num">${x.out?"−"+esc($$(x.out)):""}${x.out&&x.in?" ":""}${x.in?"+"+esc($$(x.in)):""}</span><span class="ckS"></span></div>`}
   $("#agenda").innerHTML=ag||`<div><span class="mute">No bills this month.</span></div>`;
+  if($("#dayDlg").open)renderDay();
   $("#checkAmt").textContent=S.income.length?"Paydays: "+S.income.map(i=>`${i.name||"Income"} ${scheduleText(i)}`).join(" · "):"";}
+
+/* everyday spending per day (added by hand or imported), for the calendar. Bills and paychecks already show there. */
+const dayItems=k=>allTx().filter(t=>t.date===k&&!t.bill&&(isEveryday(t)||(t.manual&&+t.amount>0)));
+function daySpending(from,to){const out={};for(const t of allTx()){if(t.date<from||t.date>to||t.bill)continue;const ev=isEveryday(t),inn=t.manual&&+t.amount>0;if(!ev&&!inn)continue;
+  const x=out[t.date]||(out[t.date]={out:0,in:0,n:0});if(ev)x.out-=+t.amount;else x.in+=+t.amount;x.n++}return out}
+let dayK=null;
+function renderDay(){$("#dayAdd").dataset.date=dayK;const L=dayItems(dayK).sort((a,b)=>(a.amount-b.amount));$("#dayT").textContent=fmtD(parseYMD(dayK),{weekday:"long",month:"long",day:"numeric"});
+  const o=L.filter(t=>t.amount<0).reduce((s,t)=>s-t.amount,0);
+  $("#dayBody").innerHTML=L.length?`<table class="mini tx"><tbody>${L.map(t=>`<tr><td>${t.manual?`<button type="button" class="lnk txe" data-etx="${esc(t.id)}" aria-label="Edit ${esc(t.desc)}">${esc(t.desc)}</button>`:esc(t.desc)}<span class="cat">${esc(t.amount>0?"Money in":categoryOf(t))}${t.acct?" · "+esc(t.acct):""}</span></td><td class="r num${t.amount>0?" pos":""}">${t.amount<0?"−":"+"}${esc($$(Math.abs(t.amount)))}</td></tr>`).join("")}</tbody></table>${o?`<p style="margin:8px 0 0">Spent <b class="num">${esc($$(o))}</b></p>`:""}`:`<p class="mute">Nothing added for this day.</p>`}
+$("#dayClose").onclick=()=>$("#dayDlg").close();
+document.addEventListener("click",e=>{const b=e.target.closest("[data-day]");if(b){dayK=b.dataset.day;renderDay();$("#dayDlg").showModal()}});
 
 /* sorting & grouping (remembered per device) */
 const chargeKey=b=>{const n=nextCharge(b);return n?diff(n,today()):9999};
@@ -224,7 +239,7 @@ function renderBills(){
     const groups=new Map();for(const b of list){const c=catOf(b);if(!groups.has(c))groups.set(c,[]);groups.get(c).push(b)}
     const names=[...groups.keys()].sort((a,b)=>(a==="Uncategorized")-(b==="Uncategorized")||a.localeCompare(b));
     body=names.map(c=>{const g=groups.get(c),act=g.filter(b=>!b.paused),tot=act.reduce((s,b)=>s+monthly(b.freq,b.amount),0);
-      return `<tbody><tr class="grp"><td colspan="7"><span class="gname">${esc(c)}</span><span class="gmeta">${g.length} bill${g.length>1?"s":""}${g.length-act.length?` · ${g.length-act.length} paused`:""} · <b class="num">${esc($$(tot))}</b> a month</span></td></tr>${g.map(b=>billRow(b,T)).join("")}</tbody>`}).join("");
+      return `<tbody><tr class="grp"><td colspan="7"><span class="gname">${esc(c)}</span><span class="gmeta">${g.length} bill${g.length>1?"s":""}${g.length-act.length?` · ${g.length-act.length} paused`:""} · <b class="num">${esc($$(tot))}</b> a month · <span class="num">${esc($$(tot*12))}</span> a year</span></td></tr>${g.map(b=>billRow(b,T)).join("")}</tbody>`}).join("");
   }else body=`<tbody>${list.map(b=>billRow(b,T)).join("")}</tbody>`;
   $("#bills").innerHTML=`<table class="bt${view.group?" grouped":""}">${head}${body}</table>`}
 
@@ -517,6 +532,10 @@ function buildReview(txs,acct,endBal){
     const freq=cadence(g.map(t=>t.date));if(!freq)continue;const last=g.map(t=>t.date).sort().pop();
     const pd=freq==="Twice a month"?[...new Set(g.map(t=>{const d=parseYMD(t.date).getDate();return d>=28?31:d<=17&&d>=13?15:d}))].sort((a,b)=>a-b).slice(0,2):null;
     R.items.push({kind:"newincome",on:false,inc:{id:uid(),name:titleCase(k),freq,amount:Math.round(med*100)/100,anchor:last,...(pd?{payDays:pd.length===2?pd:[15,31],weekend:"before"}:{}),order:S.income.length+1},text:`Repeating deposit from ${titleCase(k)}: ${$$(med)} ${freq.toLowerCase()} → add it as income`})}
+  // 3b. purchases added by hand that this file also has (the bank usually posts a few days later)
+  const hand=allTx().filter(t=>t.manual),taken=new Set();
+  for(const t of fresh){if(t.bill)continue;const h=hand.find(h=>{if(taken.has(h.id)||Math.sign(h.amount)!==Math.sign(t.amount)||Math.abs(Math.abs(h.amount)-Math.abs(t.amount))>0.005)return false;const d=diff(parseYMD(t.date),parseYMD(h.date));return d>=-2&&d<=7});
+    if(h){taken.add(h.id);R.items.push({kind:"hand",on:true,h,t,text:`${h.desc}, ${$$(Math.abs(h.amount))} on ${fmtD(parseYMD(h.date),{month:"short",day:"numeric"})}, is the same as ${t.desc} on ${fmtD(parseYMD(t.date),{month:"short",day:"numeric"})}. Keep the bank's copy and remove yours.`})}}
   // 4. balance: what the site expected vs what the bank shows
   R.endBal=endBal;R.endDate=to;
   const p=projection(to);R.projected=p&&p.start<to?p.final:null;
@@ -529,7 +548,7 @@ function buildReview(txs,acct,endBal){
 /* ---------- import dialog ---------- */
 let IMP=null;
 function impStep1(){IMP={};$("#impBody").innerHTML=`<p class="mute" style="margin-top:0">Download your transactions from your bank's website as a <b>CSV</b> file (often under "Download" or "Export" on the account activity page), then choose it here. Nothing changes until you review and click Apply.</p>
-  <label>Which account is this?<input id="impAcct" placeholder="e.g. Dakota checking" list="impAccts"></label><datalist id="impAccts">${[...new Set(allTx().map(t=>t.acct).filter(Boolean))].map(a=>`<option value="${esc(a)}">`).join("")}</datalist>
+  <label>Which account is this?<input id="impAcct" placeholder="e.g. Dakota checking" list="impAccts"></label><datalist id="impAccts">${[...new Set(allTx().map(t=>t.acct).filter(a=>a&&a!=="Added by hand"))].map(a=>`<option value="${esc(a)}">`).join("")}</datalist>
   <label>Bank file (.csv)<input id="impFile" type="file" accept=".csv,text/csv"></label><p id="impErr" class="neg" role="alert"></p>`;
   $("#impFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;const rows=parseCSV(await f.text()),g=guessColumns(rows);
     if(!g){$("#impErr").textContent="Couldn't find the date and amount columns in that file. Make sure it's the CSV download from your bank.";return}
@@ -561,35 +580,70 @@ function impStep3(){const R=IMP.review,sec=(title,kinds,note)=>{const its=R.item
     ${bal}${sec("Bills found",["paid","amount","date"],"Charges that match your bills. Price changes and missing dates are unticked until you choose them.")}
     ${sec("Repeating charges you aren't tracking",["newbill"],"These came up more than once on a regular schedule.")}
     ${sec("Paychecks",["income","newincome"])}
+    ${sec("Already added by hand",["hand"],"Purchases you entered yourself that are also in this file. Ticked ones keep only the bank's copy, with your category.")}
     ${spend}
     <label class="sug"><input type="checkbox" id="impSave" checked><span>Save these ${R.txs.length} transactions to Spending</span></label>
     ${R.items.length||R.endBal!=null||R.txs.length?"":`<p class="mute">Nothing new in this file.</p>`}
     <div class="acts"><button type="button" class="btn" id="impBack2">Back</button><button type="button" class="btn solid" id="impApply">Apply</button></div>`;
   for(const c of document.querySelectorAll("#impBody [data-sug]"))c.onchange=e=>{R.items[+e.target.dataset.sug].on=e.target.checked};
   $("#impBack2").onclick=impStep2;$("#impApply").onclick=applyImport}
-async function applyImport(){const R=IMP.review,done=[];const bills=new Map(S.bills.map(b=>[b.id,{...b}]));
+async function applyImport(){const R=IMP.review,done=[],handGone=[];const bills=new Map(S.bills.map(b=>[b.id,{...b}]));
   for(const x of R.items.filter(x=>x.on)){
     if(x.kind==="paid"){const b=bills.get(x.b.id);const k=ymd(x.occ);b.paid=[...new Set([...(Array.isArray(b.paid)?b.paid:[]),k])];done.push(`Marked ${b.name} paid`)}
     if(x.kind==="amount"){bills.get(x.b.id).amount=Math.round(x.amt*100)/100;done.push(`Updated ${x.b.name} to ${$$(x.amt)}`)}
     if(x.kind==="date"){const b=bills.get(x.b.id);if(b.freq==="Monthly")b.day=x.d.getDate();else b.date=ymd(x.d);if(x.amt!=null)b.amount=Math.round(x.amt*100)/100;b.paid=[...new Set([...(Array.isArray(b.paid)?b.paid:[]),...x.paidDates])];done.push(`Set ${b.name}'s charge date`)}
     if(x.kind==="newbill"){bills.set(x.bill.id,{...x.bill});done.push(`Added ${x.bill.name} as a bill`)}
     if(x.kind==="income"){await put("income",{...x.i,amount:x.amt});done.push(`Updated ${x.i.name||"income"} to ${$$(x.amt)}`)}
+    if(x.kind==="hand"&&$("#impSave").checked){if(x.h.cat)x.t.cat=x.h.cat;handGone.push(x.h.id)}
     if(x.kind==="newincome"){await put("income",{...x.inc});done.push(`Added ${x.inc.name} as income`)}}
   for(const[id,b]of bills){const old=S.bills.find(y=>y.id===id);if(!old||JSON.stringify(old)!==JSON.stringify(b))await put("bills",b)}
   if($("#impSetBal")&&$("#impSetBal").checked){putSettings({balance:R.endBal,balanceAsOf:ymd(R.endDate)});done.push(`Balance set to ${$$(R.endBal)}`)}
   for(const x of R.items.filter(x=>x.kind==="newbill"&&!x.on))for(const t of x.txs)delete t.bill;
   for(const x of R.items.filter(x=>x.kind==="date"&&!x.on))for(const t of R.txs)if(t.bill===x.b.id&&!x.paidDates.includes(t.occ||""))delete t.bill;
-  if($("#impSave").checked&&R.txs.length){const by={};for(const t of R.txs){const m=t.date.slice(0,7);(by[m]=by[m]||[]).push({id:t.id,date:t.date,desc:t.desc,amount:t.amount,acct:t.acct,...(t.bill?{bill:t.bill}:{})})}
+  if($("#impSave").checked&&R.txs.length){const by={};for(const t of R.txs){const m=t.date.slice(0,7);(by[m]=by[m]||[]).push({id:t.id,date:t.date,desc:t.desc,amount:t.amount,acct:t.acct,...(t.bill?{bill:t.bill}:{}),...(t.cat?{cat:t.cat}:{})})}
     for(const[m,items]of Object.entries(by)){const cur=(S.tx||[]).find(x=>x.id===m),have=new Set(((cur&&cur.items)||[]).map(t=>t.id));
       await put("tx",{id:m,items:[...((cur&&cur.items)||[]),...items.filter(t=>!have.has(t.id))].sort((a,b)=>a.date<b.date?-1:1)})}
-    done.push(`Saved ${R.txs.length} transactions`)}
+    done.push(`Saved ${R.txs.length} transactions`);
+    for(const id of handGone)await removeTx(id);if(handGone.length)done.push(`Kept one copy of ${handGone.length} purchase${handGone.length>1?"s":""} you added by hand`)}
   $("#impBody").innerHTML=`<h3 style="margin-top:0">Done</h3>${done.length?`<ul>${done.map(d=>`<li>${esc(d)}</li>`).join("")}</ul>`:`<p>Nothing was changed.</p>`}<div class="acts"><button type="button" class="btn" id="impMore">Import another file</button><button type="button" class="btn solid" id="impClose2">Close</button></div>`;
   $("#impMore").onclick=impStep1;$("#impClose2").onclick=()=>$("#impDlg").close();spM=null;render()}
 
+/* ---------- add a purchase by hand ----------
+   Saved with the imported ones (same monthly "tx" docs) and marked manual:true, acct "Added by hand". */
+async function addTx(t){const m=t.date.slice(0,7),cur=(S.tx||[]).find(x=>x.id===m),items=((cur&&cur.items)||[]).filter(x=>x.id!==t.id);
+  await put("tx",{id:m,items:[...items,t].sort((a,b)=>a.date<b.date?-1:1)})}
+async function removeTx(id){for(const m of[...(S.tx||[])])if((m.items||[]).some(x=>x.id===id)){const items=m.items.filter(x=>x.id!==id);if(items.length)await put("tx",{...m,items});else await remove("tx",m.id)}}
+let buyEdit=null,buyDir="out",buyCatSet=false;
+function setBuyDir(d){buyDir=d;for(const b of document.querySelectorAll("#buyFrm [data-bdir]"))b.setAttribute("aria-pressed",b.dataset.bdir===d);$("#buyCatW").hidden=d==="in";$("#buyT").textContent=buyEdit?(d==="in"?"Edit money in":"Edit purchase"):(d==="in"?"Add money in":"Add a purchase")}
+function guessCat(desc){const c=categoryOf({desc,amount:-1});return CATS.includes(c)?c:"Other"}
+function openBuy(t,day){const f=$("#buyFrm");f.reset();buyEdit=t||null;buyCatSet=!!t;$("#buyMsg").textContent="";
+  f.cat.innerHTML=CATS.map(c=>`<option>${esc(c)}</option>`).join("");
+  f.amount.value=t?Math.abs(t.amount):"";f.date.value=t?t.date:(isYMD(day)?day:ymd(today()));f.desc.value=t?t.desc:"";f.cat.value=t&&t.amount<0?categoryOf(t):"Other";
+  setBuyDir(t&&t.amount>0?"in":"out");$("#buyDel").hidden=!t;$("#buyAgainW").hidden=!!t;
+  const names=[...new Set(allTx().filter(x=>x.manual).sort((a,b)=>a.date<b.date?1:-1).map(x=>x.desc))].slice(0,40);
+  $("#buyNames").innerHTML=names.map(d=>`<option value="${esc(d)}">`).join("");
+  if(!$("#buyDlg").open)$("#buyDlg").showModal();setTimeout(()=>f.amount.focus(),50)}
+document.addEventListener("click",e=>{const ab=e.target.closest("[data-act=add-buy]");if(ab)openBuy(null,ab.dataset.date);const x=e.target.closest("[data-etx]");if(x){const t=allTx().find(t=>t.id===x.dataset.etx);if(t)openBuy(t)}
+  const d=e.target.closest("#buyFrm [data-bdir]");if(d)setBuyDir(d.dataset.bdir)});
+$("#buyFrm").desc.addEventListener("input",e=>{if(!buyCatSet)e.target.form.cat.value=guessCat(e.target.value)});
+$("#buyFrm").cat.addEventListener("change",()=>{buyCatSet=true});
+$("#buyCancel").onclick=()=>$("#buyDlg").close();
+$("#buyDel").onclick=e=>{twice(e.currentTarget,async()=>{const id=buyEdit&&buyEdit.id;$("#buyDlg").close();delete e.currentTarget.dataset.sure;e.currentTarget.textContent="Delete";if(id)await removeTx(id)})};
+$("#buyFrm").onsubmit=async e=>{e.preventDefault();const f=e.currentTarget,amt=Math.round((num(f.amount.value)||0)*100)/100,desc=f.desc.value.trim();
+  if(!(amt>0)){$("#buyMsg").textContent="Enter an amount.";f.amount.focus();return}if(!isYMD(f.date.value)){$("#buyMsg").textContent="Pick a date.";return}
+  while(mode==="loading")await new Promise(r=>setTimeout(r,200));
+  const t={id:buyEdit?buyEdit.id:"m"+uid(),date:f.date.value,desc:desc||(buyDir==="in"?"Money in":"Purchase"),amount:buyDir==="in"?amt:-amt,acct:"Added by hand",manual:true};
+  if(buyDir==="out"){t.cat=f.cat.value;if(desc&&f.cat.value!==guessCat(desc))putSettings({catRules:{...(S.settings.catRules||{}),[merchantKey(desc)]:f.cat.value}})}
+  if(me&&me.name)t.by=me.name;
+  if(buyEdit&&buyEdit.date.slice(0,7)!==t.date.slice(0,7))await removeTx(buyEdit.id);
+  await addTx(t);spM=t.date.slice(0,7);renderSpending();
+  if(!buyEdit&&f.again.checked){const keep=f.date.value;f.amount.value="";f.desc.value="";f.cat.value="Other";buyCatSet=false;f.date.value=keep;$("#buyMsg").textContent=`Saved ${t.desc}, ${$$(amt)}.`;f.amount.focus()}
+  else $("#buyDlg").close()};
+
 /* ---------- spending section ---------- */
 let spM=null;
-function renderSpending(){const tx=allTx(),el=$("#spendBody");
-  if(!tx.length){$("#spTitle").textContent="";el.innerHTML=`<div class="empty"><p>No transactions yet. Import a CSV from your bank to see where your everyday money goes.</p><button class="btn solid" data-act="import-bank">Import bank transactions</button></div>`;return}
+function renderSpending(){const tx=allTx(),el=$("#spendBody");const wasOpen=!!el.querySelector("details.txd[open]");
+  if(!tx.length){$("#spTitle").textContent="";el.innerHTML=`<div class="empty"><p>No purchases yet. Add them as you spend, or import a CSV from your bank to see where your everyday money goes.</p><div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center"><button class="btn solid" data-act="add-buy">Add money in or out</button><button class="btn" data-act="import-bank">Import bank transactions</button></div></div>`;return}
   if(!spM){const last=tx.reduce((m,t)=>t.date>m?t.date:m,"0000");spM=last.slice(0,7)}
   const[y,m]=spM.split("-").map(Number),label=new Date(y,m-1,1).toLocaleDateString("en-US",{month:"long",year:"numeric"});$("#spTitle").textContent=label;
   const month=tx.filter(t=>t.date.startsWith(spM)).sort((a,b)=>a.date<b.date?1:-1),every=month.filter(isEveryday),total=every.reduce((s,t)=>s-t.amount,0);
@@ -598,8 +652,8 @@ function renderSpending(){const tx=allTx(),el=$("#spendBody");
   const billsPaid=month.filter(t=>t.bill).reduce((s,t)=>s-t.amount,0),moneyIn=month.filter(t=>t.amount>0).reduce((s,t)=>s+t.amount,0),ud=usualDaily();
   el.innerHTML=`<div class="pjRes"><div><span class="mute">Everyday spending</span><b class="pjBig num">${esc($$(total))}</b></div><div><span class="mute">Bills paid</span><b class="num">${esc($$(billsPaid))}</b></div><div><span class="mute">Money in</span><b class="num">${esc($$(moneyIn))}</b></div>${ud?`<div><span class="mute">Usual everyday spending</span><b class="num">${esc($$(ud.perDay*365.25/12))}</b><span class="mute">a month, from your last ${ud.days} days</span></div>`:""}</div>
    <div class="cats">${rows.map(([c,v])=>`<div class="catr"><div class="catn"><b>${esc(c)}</b><span class="num">${esc($$(v))}</span></div><div class="bar"><i style="width:${(v/max*100).toFixed(1)}%"></i></div>${planOpts(c)}</div>`).join("")||`<p class="mute">No everyday spending this month.</p>`}</div>
-   <details class="txd"><summary>All ${month.length} transactions this month</summary><div class="scroll"><table class="mini tx"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="r">Amount</th></tr></thead><tbody>${month.map(t=>`<tr><td class="num">${esc(fmtD(parseYMD(t.date),{month:"short",day:"numeric"}))}</td><td>${esc(t.desc)}${t.acct?`<span class="cat">${esc(t.acct)}</span>`:""}</td><td>${t.bill?`<span class="mute">Bill: ${esc((S.bills.find(b=>b.id===t.bill)||{}).name||"")}</span>`:t.amount>0?`<span class="mute">Money in</span>`:`<select data-txcat="${esc(t.id)}" aria-label="Category">${CATS.map(c=>`<option${categoryOf(t)===c?" selected":""}>${c}</option>`).join("")}</select>`}</td><td class="r num${t.amount>0?" pos":""}">${t.amount<0?"−":"+"}${esc($$(Math.abs(t.amount)))}</td></tr>`).join("")}</tbody></table></div></details>
-   <p class="mute" style="font-size:13px">Changing a category teaches the site: other purchases from that store get the same category.</p>`}
+   <details class="txd"${wasOpen?" open":""}><summary>All ${month.length} transactions this month</summary><div class="scroll"><table class="mini tx"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th class="r">Amount</th></tr></thead><tbody>${month.map(t=>`<tr><td class="num">${esc(fmtD(parseYMD(t.date),{month:"short",day:"numeric"}))}</td><td>${t.manual?`<button type="button" class="lnk txe" data-etx="${esc(t.id)}" aria-label="Edit ${esc(t.desc)}">${esc(t.desc)}</button>`:esc(t.desc)}${t.acct?`<span class="cat">${esc(t.acct)}</span>`:""}</td><td>${t.bill?`<span class="mute">Bill: ${esc((S.bills.find(b=>b.id===t.bill)||{}).name||"")}</span>`:t.amount>0?`<span class="mute">Money in</span>`:`<select data-txcat="${esc(t.id)}" aria-label="Category">${CATS.map(c=>`<option${categoryOf(t)===c?" selected":""}>${c}</option>`).join("")}</select>`}</td><td class="r num${t.amount>0?" pos":""}">${t.amount<0?"−":"+"}${esc($$(Math.abs(t.amount)))}</td></tr>`).join("")}</tbody></table></div></details>
+   <p class="mute" style="font-size:13px">Tap a purchase you added to change or delete it. Changing a category teaches the site: other purchases from that store get the same category.</p>`}
 /* how much of each plan line has been spent this month, through linked categories */
 function planSpent(){const links=S.settings.catPlan||{},out={},t=today(),mk=ymd(t).slice(0,7);
   for(const x of allTx().filter(x=>x.date.startsWith(mk)&&isEveryday(x))){const pl=links[categoryOf(x)];if(pl)out[pl]=(out[pl]||0)-x.amount}return out}
@@ -609,7 +663,7 @@ function planSpent(){const links=S.settings.catPlan||{},out={},t=today(),mk=ymd(
    Signed in:  every person has their own budget at budgets/<their id>. A budget can be shared:
                its owner (or anyone already on it) adds an email to "invited"; when that person
                signs in they see the invite and can join. firestore.rules enforces who sees what. */
-import { firebaseConfig } from "./firebase-config.js?v=31";
+import { firebaseConfig } from "./firebase-config.js?v=34";
 const FB="https://www.gstatic.com/firebasejs/11.0.2/";
 let fs=null,api=null,me=null,active=null,meta=null,budgets=[],invites=[];
 const subs={};
@@ -836,28 +890,39 @@ $("#impClose").onclick=()=>$("#impDlg").close();
 $("#spPrev").onclick=()=>{if(!spM)return;const[y,m]=spM.split("-").map(Number);spM=ymd(new Date(y,m-2,1)).slice(0,7);renderSpending()};
 $("#spNext").onclick=()=>{if(!spM)return;const[y,m]=spM.split("-").map(Number);spM=ymd(new Date(y,m,1)).slice(0,7);renderSpending()};
 $("#spendBody").addEventListener("change",e=>{const c=e.target.closest("[data-txcat]"),p=e.target.closest("[data-catplan]");
-  if(c){const t=allTx().find(x=>x.id===c.dataset.txcat);if(t)putSettings({catRules:{...(S.settings.catRules||{}),[merchantKey(t.desc)]:c.value}})}
+  if(c){const t=allTx().find(x=>x.id===c.dataset.txcat);if(t){if(t.manual)addTx({...t,cat:c.value});putSettings({catRules:{...(S.settings.catRules||{}),[merchantKey(t.desc)]:c.value}})}}
   if(p)putSettings({catPlan:{...(S.settings.catPlan||{}),[p.dataset.catplan]:p.value}})});
-$("#spClear").onclick=e=>{const b=e.currentTarget;twice(b,async()=>{for(const m of[...(S.tx||[])])await remove("tx",m.id);spM=null;b.textContent="Remove imported transactions";delete b.dataset.sure;render()})};
+$("#spClear").onclick=e=>{const b=e.currentTarget;twice(b,async()=>{for(const m of[...(S.tx||[])])await remove("tx",m.id);spM=null;b.textContent="Remove all transactions";delete b.dataset.sure;render()})};
 
 /* ---------- install as an app ---------- */
 const isStandalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
 const UA=navigator.userAgent,isIOS=/iPhone|iPad|iPod/.test(UA)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),isAndroid=/Android/.test(UA);
 let installEvt=null;
-function paintInstall(){$("#installBtn").hidden=isStandalone()||!(installEvt||isIOS||isAndroid)}
+function paintInstall(){$("#installBtn").hidden=isStandalone()||!(installEvt||isIOS||isAndroid||/Firefox/.test(UA))}
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installEvt=e;paintInstall()});
 window.addEventListener("appinstalled",()=>{installEvt=null;paintInstall()});
+const isFirefox=/Firefox|FxiOS/.test(UA),isSamsung=/SamsungBrowser/.test(UA),isDesktop=!isIOS&&!isAndroid;
+const steps=(intro,list,note)=>`<p>${intro}</p><ol>${list.map(x=>`<li>${x}</li>`).join("")}</ol>${note?`<p class="mute" style="font-size:14px">${note}</p>`:""}`,K=t=>`<span class="key">${t}</span>`;
+function installHelp(){
+  if(isIOS)return steps(`On iPhone and iPad, add it from the Share menu${/CriOS|FxiOS|EdgiOS/.test(UA)?" (this works in Safari, Chrome, Firefox and Edge on iOS 16.4 or later)":""}:`,
+    [`Tap the ${K("Share")} button (the square with an arrow). In Firefox or Chrome it's in the ${K("☰")} or ${K("⋯")} menu.`,`Scroll down and tap ${K("Add to Home Screen")}.`,`Make sure <b>Open as Web App</b> is on, if you see it, then tap ${K("Add")}.`],
+    "It opens full-screen like any other app. You may need to sign in once inside the app.");
+  if(isAndroid&&isFirefox)return steps("In Firefox for Android:",[`Tap the ${K("⋮")} menu (top right or bottom right).`,`Tap ${K("Add app to Home screen")} (it may say ${K("Install")}).`,`Tap ${K("Add")} to confirm.`],
+    `If you only see a plain "Add to Home screen", reload the page once and open the menu again. Firefox shows the app option after it has loaded the site's app details.`);
+  if(isAndroid&&isSamsung)return steps("In Samsung Internet:",[`Tap the ${K("☰")} menu at the bottom right.`,`Tap ${K("Add page to")} → ${K("Home screen")}.`,`Tap ${K("Add")}.`]);
+  if(isAndroid)return steps("Your browser didn't offer the install prompt yet. You can install it from the browser menu:",[`Open this page in <b>Chrome</b>.`,`Tap the ${K("⋮")} menu at the top right.`,`Tap ${K("Add to Home screen")} or ${K("Install app")}, then ${K("Install")}.`],
+    `If you only see "Add to Home screen" and it makes a plain shortcut, reload the page once and try again.`);
+  if(isFirefox)return `<p>Desktop Firefox can't install sites as apps on its own yet. You can:</p><ul><li>Install the free <a href="https://addons.mozilla.org/en-US/firefox/addon/pwas-for-firefox/" target="_blank" rel="noopener">PWAs for Firefox</a> add-on, then use its button in the toolbar to install this site, or</li><li>Open this page in <b>Chrome</b> or <b>Edge</b> and click the install icon at the right end of the address bar, or</li><li>Simply bookmark it, or right-click the tab and choose <b>Pin Tab</b>.</li></ul>`;
+  return steps("Install it from your browser:",[`In <b>Chrome</b> or <b>Edge</b>, click the install icon at the right end of the address bar (a screen with a down arrow), or open the ${K("⋮")} / ${K("⋯")} menu.`,`Choose ${K("Install Household Budget")} or ${K("Apps → Install this site as an app")}.`],
+    "Safari on a Mac: File → Add to Dock.")}
 $("#installBtn").onclick=async()=>{
   if(installEvt){installEvt.prompt();try{await installEvt.userChoice}catch(e){}installEvt=null;paintInstall();return}
-  $("#instBody").innerHTML=isIOS
-    ?`<p>On iPhone and iPad, add it from the Share menu:</p><ol><li>Open this page in <b>Safari</b>.</li><li>Tap the <span class="key">Share</span> button (the square with an arrow, at the bottom or top of the screen).</li><li>Scroll down and tap <span class="key">Add to Home Screen</span>.</li><li>Make sure <b>Open as Web App</b> is on, if you see it, then tap <span class="key">Add</span>.</li></ol><p class="mute" style="font-size:14px">It opens full-screen like any other app. You may need to sign in once inside the app.</p>`
-    :`<p>Your browser didn't offer the install prompt yet. You can install it from the browser menu:</p><ol><li>Open this page in <b>Chrome</b>.</li><li>Tap the <span class="key">⋮</span> menu at the top right.</li><li>Tap <span class="key">Add to Home screen</span> or <span class="key">Install app</span>, then <span class="key">Install</span>.</li></ol><p class="mute" style="font-size:14px">If you only see "Add to Home screen" and it makes a plain shortcut, reload the page once and try again.</p>`;
-  $("#installDlg").showModal()};
+  $("#instBody").innerHTML=installHelp();$("#installDlg").showModal()};
 $("#instClose").onclick=()=>$("#installDlg").close();
 paintInstall();
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"))navigator.serviceWorker.register("./sw.js").catch(()=>{});
 /* shortcuts from the app icon: #coming-up, #calendar, #import */
-function openHash(){const h=location.hash.slice(1);if(h==="import"){impStep1();$("#impDlg").showModal()}else if(h){const el=document.getElementById(h);if(el)setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"start"}),300)}}
+function openHash(){const h=location.hash.slice(1);if(h==="import"){impStep1();$("#impDlg").showModal()}else if(h==="add"){openBuy();history.replaceState(null,"",location.pathname+location.search)}else if(h){const el=document.getElementById(h);if(el)setTimeout(()=>el.scrollIntoView({behavior:"smooth",block:"start"}),300)}}
 window.addEventListener("hashchange",openHash);setTimeout(openHash,400);
 /* app icon badge: bills due today or overdue this month and not marked paid (where the device supports badges) */
 function paintBadge(){if(!("setAppBadge" in navigator)||!isStandalone())return;const t=today(),n=occurrences(new Date(t.getFullYear(),t.getMonth(),1),t).filter(o=>!isPaid(o.b,o.d)).length;

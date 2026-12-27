@@ -12,7 +12,7 @@ A simple, free budget planner for one person or a whole household. Add your inco
 - **Savings goals:** say how much you want by when, and see how much to set aside
 - **Debt payoff:** track each debt's balance as it counts down to a payoff date
 - **Bank import:** bring in a CSV from your bank and review what changed (balance, bills paid, price changes, new repeating charges, paychecks) before anything is applied
-- **Spending:** everyday purchases by category, linked to your plan
+- **Spending:** everyday purchases by category, added by hand or imported from your bank, linked to your plan
 - **Autopay:** bills on autopay mark themselves paid on their charge date
 - **Bill calendar:** a month view of every bill and payday
 - **Separate pay schedules:** each person can be paid weekly, bi-weekly or monthly on their own days
@@ -180,7 +180,7 @@ Income is converted the same way.
 
 ## Importing from your bank
 
-The site can read the CSV file most banks let you download from your account activity page, usually under **Download** or **Export**. Click **Import bank transactions** in the Spending section, or **import from your bank** in "How much will I have?".
+The site can read the CSV file most banks let you download from your account activity page, usually under **Download** or **Export**. Click **Import from bank** in the Spending section, or **import from your bank** in "How much will I have?".
 
 1. **Choose the file** and name the account, such as "Dakota checking".
 2. **Check the columns.** The site finds the date, description, amount and balance columns and shows a preview. Money out should have a minus sign. If it doesn't (common with credit card files), tick **Purchases show as positive numbers**. If the file has no balance column, you can type in the ending balance.
@@ -192,13 +192,23 @@ The site can read the CSV file most banks let you download from your account act
    - **Everyday spending** in the file, by category.
 4. **Apply** only what you ticked.
 
-Importing the same file again is safe: transactions already imported are skipped. Use **Remove imported transactions** at the bottom of the Spending section to clear them.
+Importing the same file again is safe: transactions already imported are skipped. Use **Remove all transactions** at the bottom of the Spending section to clear them.
 
 ---
 
+## Adding money in or out
+
+Click **Add money in or out** above the bill calendar, or press and hold the app icon on Android and choose **Add purchase**. Enter the amount and what it was. The category is filled in from the name, and changing it teaches the site for next time. It's set to **Money out** to start. Switch to **Money in** for cash you received. Tick **Add another after saving** to enter several in a row.
+
+To change or delete one, tap that day's spending on the calendar (or open **All transactions this month** in Spending) and tap its name.
+
+Each day on the calendar shows what was spent that day, from purchases you add and from bank imports. Bills and paychecks aren't included because they're already shown on the calendar. Click a day's total to see the list, or to add something for that day.
+
+When you import a bank file later, purchases you already added show up under **Already added by hand** in the review. Ticked ones keep only the bank's copy, with your category, so nothing is counted twice.
+
 ## Spending
 
-Imported purchases that aren't bills or transfers, for one month at a time (use **‹ Prev** and **Next ›**).
+Purchases you add or import that aren't bills or transfers, for one month at a time (use **‹ Prev** and **Next ›**).
 
 - **Totals:** everyday spending, bills paid and money in for the month, plus your **usual** monthly everyday spending based on the last 60 days.
 - **Categories:** dining & fast food, groceries, shopping, gas & auto, entertainment, health, home & utilities, travel and other, each with a bar. Transfers and card payments are kept out.
@@ -271,9 +281,13 @@ The site can be installed on your phone, tablet or computer so it opens from its
 
 - **Android (Chrome):** tap **Install app** at the top of the page, or use the **⋮** menu → **Install app** / **Add to Home screen**.
 - **iPhone / iPad (Safari):** tap **Share** → **Add to Home Screen** → **Add**. The **Install app** button shows these steps.
+- **Firefox on Android:** **⋮** menu → **Add app to Home screen** (or **Install**).
+- **Samsung Internet:** **☰** menu → **Add page to** → **Home screen**.
+- **iPhone in Chrome, Firefox or Edge:** these browsers can add it too (iOS 16.4 or later): open their menu → **Share** → **Add to Home Screen**.
 - **Computer (Chrome or Edge):** click the install icon in the address bar, or **Install app** on the page.
+- **Firefox on a computer:** Firefox can't install sites as apps by itself yet. Use the free **PWAs for Firefox** add-on, open the site in Chrome or Edge to install it, or just pin the tab.
 
-Press and hold the app icon (Android) for shortcuts to **Coming up**, the **Bill calendar** and **Import bank transactions**. On devices that support it, the icon shows a badge with the number of bills due so far this month that aren't marked paid. On iPhone, badges only appear if notifications are allowed for the app.
+Press and hold the app icon (Android) for shortcuts to **Add purchase**, **Coming up**, the **Bill calendar** and **Import bank transactions**. On devices that support it, the icon shows a badge with the number of bills due so far this month that aren't marked paid. On iPhone, badges only appear if notifications are allowed for the app.
 
 The installed app has its own sign-in, so you may need to sign in once inside it.
 
